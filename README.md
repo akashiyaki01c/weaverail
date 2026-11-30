@@ -47,4 +47,4 @@ cargo tauri build
 
 ## ライセンス
 
-Weaverail は [MIT License](./LICENSE) の下で公開されています。
+Weaverail は [MIT License](./LICENSE-MIT) または [Apache License 2.0](./LICENSE-APACHE) の下で公開されています。
