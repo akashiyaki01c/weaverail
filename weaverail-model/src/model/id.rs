@@ -49,7 +49,7 @@ impl TryFrom<crate::path::Heddle> for WeaverailId {
 
 #[macro_export]
 macro_rules! weaverail_id {
-    ($name: ident, $id: expr) => {
+    ($name: ident, $id: expr, $kind: ident) => {
         #[derive(ts_rs::TS, Clone, Copy, PartialEq, Eq, Hash, Default)]
         pub struct $name(pub $crate::model::id::WeaverailId);
 
@@ -77,8 +77,12 @@ macro_rules! weaverail_id {
                 use std::str::FromStr;
 
                 let s = String::deserialize(deserializer)?;
-                let id = &s[..4];
-                let uuid = &s[4..];
+                let id = s.get(..4).ok_or_else(|| {
+                    serde::de::Error::custom("id string is shorter than the prefix")
+                })?;
+                let uuid = s.get(4..).ok_or_else(|| {
+                    serde::de::Error::custom("id string is shorter than the prefix")
+                })?;
 
                 let number = u32::from_str(uuid);
                 if let Ok(number) = number {
@@ -121,6 +125,26 @@ macro_rules! weaverail_id {
                 } else {
                     Err($crate::model::RnaError::TypeMismatch)
                 }
+            }
+        }
+
+        impl From<$name> for $crate::identity::ObjectId {
+            fn from(value: $name) -> Self {
+                $crate::identity::ObjectId::new(
+                    $crate::identity::ObjectKind::$kind,
+                    value.0.0,
+                )
+            }
+        }
+
+        impl TryFrom<$crate::identity::ObjectId> for $name {
+            type Error = $crate::error::ModelError;
+
+            fn try_from(value: $crate::identity::ObjectId) -> Result<Self, Self::Error> {
+                if value.kind != $crate::identity::ObjectKind::$kind {
+                    return Err($crate::error::ModelError::ObjectKindMismatch);
+                }
+                Ok($name($crate::model::id::WeaverailId(value.value)))
             }
         }
 

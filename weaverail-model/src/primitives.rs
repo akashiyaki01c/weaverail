@@ -30,8 +30,11 @@
 //! - スマートポインタ型
 //! 	- `Cell<T>`
 
+pub mod heddle;
 pub mod propatiable;
 pub mod total_sizable;
+
+pub use heddle::Heddle;
 
 use serde::{Deserialize, Serialize};
 

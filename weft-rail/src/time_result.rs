@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use weaverail_model::{
     error::ModelError,
     model::*,
-    result_weft::{NodeType, ResultWeftTime, StopType as WeftStopType},
+    result_weft::{NodeType, ResultWeftTime, WeftStopType},
 };
 
 use crate::{ResultWeftTrain, WeftNode};
@@ -12,17 +12,17 @@ use crate::{ResultWeftTrain, WeftNode};
 ///
 /// `times` は `nodes` のノードIDを添字として参照できる必要がある。
 pub fn get_time_result(
-    diagram_root: &DiagramRoot,
+    project: &WeaverailProject,
     timetable_id: TimetableId,
     nodes: Vec<&WeftNode>,
     times: &[Time],
 ) -> Result<Vec<ResultWeftTrain>, ModelError> {
-    let _timetable = diagram_root
-        .timetables
+    let _timetable = project
+        .railway.timetables
         .get(&timetable_id)
         .ok_or(ModelError::ObjectNotFound)?;
-    let trains: Vec<&Train> = diagram_root
-        .trains
+    let trains: Vec<&Train> = project
+        .railway.trains
         .values()
         .filter(|train| train.timetable_id == timetable_id)
         .collect();
@@ -38,7 +38,7 @@ pub fn get_time_result(
             train_id: train.id,
             times: vec![],
         };
-        for station_id in diagram_root.get_train_stations(train)? {
+        for station_id in project.railway.get_train_stations(train)? {
             let arrival_node = node_map.get(&(train.id, station_id, NodeType::Arrival));
             let departure_node = node_map.get(&(train.id, station_id, NodeType::Departure));
 

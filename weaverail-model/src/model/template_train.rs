@@ -12,7 +12,7 @@ use crate::path::Heddle;
 use crate::{
     error::ModelError,
     model::{
-        DiagramRoot, ExtensionProperty, PropertiableObject,
+        RailwayData, ExtensionProperty, PropertiableObject,
         line_segment::{LineSegment, LineSegmentId},
         station::{Station, StationId},
         time::Time,
@@ -22,7 +22,7 @@ use crate::{
     weaverail_id,
 };
 
-weaverail_id!(TemplateTrainId, "TTR_");
+weaverail_id!(TemplateTrainId, "TTR_", TemplateTrain);
 
 /// Weaverail上の1つのテンプレート列車を表す構造体
 #[derive(
@@ -52,7 +52,7 @@ pub struct TemplateTrain {
 impl TemplateTrain {
     /// 列車種別を取得する関数
     /// 計算量は `O(1)`
-    pub fn train_type<'a>(&self, root: &'a DiagramRoot) -> Result<&'a TrainType, ModelError> {
+    pub fn train_type<'a>(&self, root: &'a RailwayData) -> Result<&'a TrainType, ModelError> {
         root.train_types
             .get(&self.train_type_id)
             .ok_or(ModelError::ObjectNotFound)
@@ -116,7 +116,7 @@ impl TemplateTrain {
     ) -> Result<(&TemplateTrainStation, Vec<&TemplateTrainSection>), ModelError> {
         // 対象駅がない場合
         if !self.contains_station(start_station_id) || !self.contains_station(end_station_id) {
-            unreachable!();
+            return Err(ModelError::ObjectNotFound);
         }
 
         let first_index = self.get_station_index(start_station_id)?;
@@ -208,7 +208,7 @@ impl PropertiableObject for TemplateTrain {
         self.properties.remove(id)
     }
 }
-impl DiagramRoot {
+impl RailwayData {
     /// テンプレート列車を追加する関数
     /// 既に同一IDのテンプレート列車が存在している場合はエラーを返す
     pub fn add_template_train(&mut self, template_train: TemplateTrain) -> Result<(), ModelError> {
@@ -307,10 +307,13 @@ impl DiagramRoot {
             return Err(ModelError::Error);
         }
 
-        template_train.segments.push(TemplateTrainSection {
-            segment: template_segment,
-            station: template_station,
-        });
+        template_train.segments.insert(
+            0,
+            TemplateTrainSection {
+                segment: template_segment,
+                station: template_station,
+            },
+        );
 
         Ok(())
     }
@@ -443,7 +446,7 @@ pub struct TemplateTrainSection {
     pub station: TemplateTrainStation,
 }
 
-weaverail_id!(TemplateTrainSegmentId, "TSG_");
+weaverail_id!(TemplateTrainSegmentId, "TSG_", TemplateTrainSegment);
 
 /// Weaverail上のテンプレート列車の駅間情報を表す構造体
 #[derive(
@@ -471,7 +474,7 @@ pub struct TemplateTrainSegment {
 impl TemplateTrainSegment {
     /// 駅間を取得する関数
     /// 計算量は `O(1)`
-    pub fn segment<'a>(&self, root: &'a DiagramRoot) -> Result<&'a LineSegment, ModelError> {
+    pub fn segment<'a>(&self, root: &'a RailwayData) -> Result<&'a LineSegment, ModelError> {
         root.segments
             .get(&self.segment_id)
             .ok_or(ModelError::ObjectNotFound)
@@ -481,7 +484,7 @@ impl TemplateTrainSegment {
     /// 計算量は `O(1)`
     pub fn segment_with_reversed<'a>(
         &self,
-        root: &'a DiagramRoot,
+        root: &'a RailwayData,
     ) -> Result<(&'a LineSegment, bool), ModelError> {
         let result = root
             .segments
@@ -505,7 +508,7 @@ impl PropertiableObject for TemplateTrainSegment {
     }
 }
 
-weaverail_id!(TemplateTrainStationId, "TST_");
+weaverail_id!(TemplateTrainStationId, "TST_", TemplateTrainStation);
 
 /// Weaverail上のテンプレート列車の駅情報を表す構造体
 #[derive(
@@ -533,14 +536,14 @@ pub struct TemplateTrainStation {
 impl TemplateTrainStation {
     /// 駅を取得する関数
     /// 計算量は `O(1)`
-    pub fn station<'a>(&self, root: &'a DiagramRoot) -> Result<&'a Station, ModelError> {
+    pub fn station<'a>(&self, root: &'a RailwayData) -> Result<&'a Station, ModelError> {
         root.stations
             .get(&self.station_id)
             .ok_or(ModelError::ObjectNotFound)
     }
     /// 番線を取得する関数
     /// 計算量は `O(1)`
-    pub fn track<'a>(&self, root: &'a DiagramRoot) -> Result<&'a Track, ModelError> {
+    pub fn track<'a>(&self, root: &'a RailwayData) -> Result<&'a Track, ModelError> {
         root.tracks
             .get(&self.track_id)
             .ok_or(ModelError::ObjectNotFound)
@@ -649,10 +652,10 @@ mod tests {
         assert_eq!(template_train.name, "支線下り急行");
     }
 
-    /// DiagramRoot に TemplateTrain を追加・削除できることをテスト
+    /// RailwayData に TemplateTrain を追加・削除できることをテスト
     #[test]
     fn test_add_and_delete_template_train() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let template_train_id = TemplateTrainId::new(WeaverailId::new(1));
         let train_type_id = TrainTypeId::new(WeaverailId::new(1));
         let start_station = TemplateTrainStation {
@@ -686,7 +689,7 @@ mod tests {
     /// 同一IDの TemplateTrain を2つ追加しようとするとエラーになることをテスト
     #[test]
     fn test_duplicate_template_train_id_error() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let template_train_id = TemplateTrainId::new(WeaverailId::new(1));
         let train_type_id = TrainTypeId::new(WeaverailId::new(1));
         let start_station = TemplateTrainStation {
@@ -726,7 +729,7 @@ mod tests {
     /// 存在しない TemplateTrain ID を削除しようとするとエラーになることをテスト
     #[test]
     fn test_delete_nonexistent_template_train() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let template_train_id = TemplateTrainId::new(WeaverailId::new(1));
 
         let result = root.delete_template_train(template_train_id);
@@ -772,7 +775,7 @@ mod tests {
     /// TemplateTrain が複数追加・削除できることをテスト
     #[test]
     fn test_multiple_template_trains() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let train_type_id = TrainTypeId::new(WeaverailId::new(1));
         let mut template_train_ids = Vec::new();
 

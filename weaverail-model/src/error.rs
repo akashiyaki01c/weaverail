@@ -18,4 +18,6 @@ pub enum ModelError {
     DiagramGraphError,
     #[error("diagram graph found closed path.")]
     DiagramGraphClosedPath,
+    #[error("object kind is mismatched.")]
+    ObjectKindMismatch,
 }

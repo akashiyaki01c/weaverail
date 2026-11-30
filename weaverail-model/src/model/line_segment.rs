@@ -5,13 +5,13 @@ use crate::path::Heddle;
 use crate::{
     error::ModelError,
     model::{
-        DiagramRoot, ExtensionProperty, PropertiableObject,
+        RailwayData, ExtensionProperty, PropertiableObject,
         station::{Station, StationId},
     },
     weaverail_id,
 };
 
-weaverail_id!(LineSegmentId, "SGM_");
+weaverail_id!(LineSegmentId, "SGM_", Segment);
 
 /// Weaverail上の1つの路線に属する駅間を表す構造体
 #[derive(
@@ -46,7 +46,7 @@ impl LineSegment {
 
     /// 開始駅を取得する関数
     /// 計算量は `O(1)`
-    pub fn start_station<'a>(&self, root: &'a DiagramRoot) -> Result<&'a Station, ModelError> {
+    pub fn start_station<'a>(&self, root: &'a RailwayData) -> Result<&'a Station, ModelError> {
         root.stations
             .get(&self.start_station)
             .ok_or(ModelError::ObjectNotFound)
@@ -54,7 +54,7 @@ impl LineSegment {
 
     /// 終了駅を取得する関数
     /// 計算量は `O(1)`
-    pub fn end_station<'a>(&self, root: &'a DiagramRoot) -> Result<&'a Station, ModelError> {
+    pub fn end_station<'a>(&self, root: &'a RailwayData) -> Result<&'a Station, ModelError> {
         root.stations
             .get(&self.end_station)
             .ok_or(ModelError::ObjectNotFound)
@@ -65,7 +65,7 @@ impl LineSegment {
         self.start_station == station_id || self.end_station == station_id
     }
 }
-impl DiagramRoot {
+impl RailwayData {
     /// 駅間を追加する関数
     /// 計算オーダは `O(1)`
     /// 既に同一IDの駅間が存在している場合はエラーを返す
@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn test_add_and_delete_segment() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let start_station = StationId::new(WeaverailId::new(10));
         let end_station = StationId::new(WeaverailId::new(11));
         let segment_id = LineSegmentId::new(WeaverailId::new(1));
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn test_duplicate_segment_id_error() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let start_station = StationId::new(WeaverailId::new(10));
         let end_station = StationId::new(WeaverailId::new(11));
         let segment_id = LineSegmentId::new(WeaverailId::new(1));
@@ -195,7 +195,7 @@ mod tests {
 
     #[test]
     fn test_delete_nonexistent_segment() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let segment_id = LineSegmentId::new(WeaverailId::new(1));
 
         let result = root.delete_segment(segment_id);
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn test_validate_segment() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let start_station = StationId::new(WeaverailId::new(10));
         let end_station = StationId::new(WeaverailId::new(11));
         let segment_id = LineSegmentId::new(WeaverailId::new(1));
@@ -254,7 +254,7 @@ mod tests {
 
     #[test]
     fn test_delete_segment_referenced_by_line_is_rejected() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let start_station = StationId::new(WeaverailId::new(10));
         let end_station = StationId::new(WeaverailId::new(11));
         let segment_id = LineSegmentId::new(WeaverailId::new(1));

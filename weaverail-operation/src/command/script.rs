@@ -1,6 +1,6 @@
 use weaverail_model::{
     event::EmitEventType,
-    model::DiagramRoot,
+    model::WeaverailProject,
 };
 
 use super::{Command, CommandError, EventEmitter};
@@ -13,10 +13,10 @@ pub struct ScriptCommand {
 }
 
 impl ScriptCommand {
-    pub fn new(old_root: DiagramRoot, new_root: DiagramRoot) -> Self {
+    pub fn new(old_root: WeaverailProject, new_root: WeaverailProject) -> Self {
         Self {
-            old_root_json: serde_json::to_vec(&old_root).expect("DiagramRoot must serialize"),
-            new_root_json: serde_json::to_vec(&new_root).expect("DiagramRoot must serialize"),
+            old_root_json: serde_json::to_vec(&old_root).expect("WeaverailProject must serialize"),
+            new_root_json: serde_json::to_vec(&new_root).expect("WeaverailProject must serialize"),
         }
     }
 }
@@ -24,7 +24,7 @@ impl ScriptCommand {
 impl Command for ScriptCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         *obj = serde_json::from_slice(&self.new_root_json)
@@ -35,7 +35,7 @@ impl Command for ScriptCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         *obj = serde_json::from_slice(&self.old_root_json)

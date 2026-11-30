@@ -1,7 +1,7 @@
 use weaverail_model::{
     event::EmitEventType,
     model::{
-        DiagramRoot,
+        WeaverailProject,
         line::LineId,
         line_segment::{LineSegment, LineSegmentId},
     },
@@ -24,20 +24,20 @@ impl AddSegmentCommand {
 impl Command for AddSegmentCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.add_segment(self.segment.clone())?;
+        obj.railway.add_segment(self.segment.clone())?;
         emitter.emit(EmitEventType::SegmentPushed, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.delete_segment(self.segment.id)?;
+        obj.railway.delete_segment(self.segment.id)?;
         emitter.emit(EmitEventType::SegmentPoped, "");
         Ok(())
     }
@@ -62,10 +62,10 @@ impl RemoveSegmentCommand {
 impl Command for RemoveSegmentCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        let segment = obj.delete_segment(self.segment_id)?;
+        let segment = obj.railway.delete_segment(self.segment_id)?;
         self.segment = Some(segment);
         emitter.emit(EmitEventType::StationDeleted, "");
         Ok(())
@@ -73,11 +73,11 @@ impl Command for RemoveSegmentCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         if let Some(segment) = self.segment.clone() {
-            obj.add_segment(segment)?;
+            obj.railway.add_segment(segment)?;
         }
         emitter.emit(EmitEventType::StationAdded, "");
         Ok(())
@@ -105,20 +105,20 @@ impl PushBackSegmentCommand {
 impl Command for PushBackSegmentCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.push_back_line_segment(self.line_id, self.segment, self.is_reversed)?;
+        obj.railway.push_back_line_segment(self.line_id, self.segment, self.is_reversed)?;
         emitter.emit(EmitEventType::SegmentPushed, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.pop_back_line_segment(self.line_id)?;
+        obj.railway.pop_back_line_segment(self.line_id)?;
         emitter.emit(EmitEventType::SegmentPoped, "");
         Ok(())
     }
@@ -154,21 +154,21 @@ impl PopBackSegmentCommand {
 impl Command for PopBackSegmentCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        self.segment = Some(obj.pop_back_line_segment(self.line_id)?);
+        self.segment = Some(obj.railway.pop_back_line_segment(self.line_id)?);
         emitter.emit(EmitEventType::SegmentPoped, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let segment = self.segment.take().ok_or(CommandError::Inconsistent)?;
-        obj.push_back_line_segment(self.line_id, segment.segment_id, segment.is_reversed)?;
+        obj.railway.push_back_line_segment(self.line_id, segment.segment_id, segment.is_reversed)?;
         self.segment = Some(segment);
         emitter.emit(EmitEventType::SegmentPushed, "");
         Ok(())
@@ -213,11 +213,11 @@ impl ReplaceSegmentCommand {
 impl Command for ReplaceSegmentCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let line = obj
-            .lines
+            .railway.lines
             .get_mut(&self.line_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         let index = line
@@ -238,11 +238,11 @@ impl Command for ReplaceSegmentCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let line = obj
-            .lines
+            .railway.lines
             .get_mut(&self.line_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         let index = line
@@ -274,21 +274,21 @@ impl PopFrontSegmentCommand {
 impl Command for PopFrontSegmentCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        self.segment = Some(obj.pop_front_line_segment(self.line_id)?);
+        self.segment = Some(obj.railway.pop_front_line_segment(self.line_id)?);
         emitter.emit(EmitEventType::SegmentPoped, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let segment = self.segment.take().ok_or(CommandError::Inconsistent)?;
-        obj.push_front_line_segment(self.line_id, segment.segment_id, segment.is_reversed)?;
+        obj.railway.push_front_line_segment(self.line_id, segment.segment_id, segment.is_reversed)?;
         self.segment = Some(segment);
         emitter.emit(EmitEventType::SegmentPushed, "");
         Ok(())
@@ -308,20 +308,20 @@ impl PushFrontSegmentCommand {
 impl Command for PushFrontSegmentCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.push_front_line_segment(self.line_id, self.segment, self.is_reversed)?;
+        obj.railway.push_front_line_segment(self.line_id, self.segment, self.is_reversed)?;
         emitter.emit(EmitEventType::SegmentPushed, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.pop_front_line_segment(self.line_id)?;
+        obj.railway.pop_front_line_segment(self.line_id)?;
         emitter.emit(EmitEventType::SegmentPoped, "");
         Ok(())
     }
@@ -339,15 +339,15 @@ mod tests {
 
     #[test]
     fn segment_commands_cover_remove_and_push_operations() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let start = StationId::new(WeaverailId::new(10));
         let end = StationId::new(WeaverailId::new(11));
         let line_id = LineId::new(WeaverailId::new(20));
         let segment_id = LineSegmentId::new(WeaverailId::new(30));
 
-        root.add_station(Station::new(start, "梅田")).unwrap();
-        root.add_station(Station::new(end, "大阪")).unwrap();
-        root.add_line(Line::new(line_id, "神明線", &[])).unwrap();
+        root.railway.add_station(Station::new(start, "梅田")).unwrap();
+        root.railway.add_station(Station::new(end, "大阪")).unwrap();
+        root.railway.add_line(Line::new(line_id, "神明線", &[])).unwrap();
 
         let segment = LineSegment::new(segment_id, start, end);
         let mut add = AddSegmentCommand::new(segment.clone());
@@ -369,7 +369,7 @@ mod tests {
             ))
         ));
 
-        assert!(root.pop_back_line_segment(line_id).is_ok());
+        assert!(root.railway.pop_back_line_segment(line_id).is_ok());
         assert!(
             remove
                 .redo(&mut root, &crate::command::EmptyEventEmitter)
@@ -396,19 +396,19 @@ mod tests {
 
     #[test]
     fn pop_and_replace_segment_commands_restore_line() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let start = StationId::new(WeaverailId::new(40));
         let end = StationId::new(WeaverailId::new(41));
         let line_id = LineId::new(WeaverailId::new(42));
         let target_id = LineSegmentId::new(WeaverailId::new(43));
         let replacement_id = LineSegmentId::new(WeaverailId::new(44));
-        root.add_station(Station::new(start, "A")).unwrap();
-        root.add_station(Station::new(end, "B")).unwrap();
-        root.add_segment(LineSegment::new(target_id, start, end))
+        root.railway.add_station(Station::new(start, "A")).unwrap();
+        root.railway.add_station(Station::new(end, "B")).unwrap();
+        root.railway.add_segment(LineSegment::new(target_id, start, end))
             .unwrap();
-        root.add_segment(LineSegment::new(replacement_id, start, end))
+        root.railway.add_segment(LineSegment::new(replacement_id, start, end))
             .unwrap();
-        root.add_line(Line::new(
+        root.railway.add_line(Line::new(
             line_id,
             "line",
             &[SegmentRef {
@@ -421,10 +421,10 @@ mod tests {
         let mut pop = PopBackSegmentCommand::new(line_id);
         pop.redo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert!(root.lines[&line_id].segments.is_empty());
+        assert!(root.railway.lines[&line_id].segments.is_empty());
         pop.undo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.lines[&line_id].segments[0].segment_id, target_id);
+        assert_eq!(root.railway.lines[&line_id].segments[0].segment_id, target_id);
 
         let mut replace = ReplaceSegmentCommand::new(
             line_id,
@@ -437,16 +437,16 @@ mod tests {
         replace
             .redo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.lines[&line_id].segments[0].segment_id, replacement_id);
+        assert_eq!(root.railway.lines[&line_id].segments[0].segment_id, replacement_id);
         replace
             .undo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.lines[&line_id].segments[0].segment_id, target_id);
+        assert_eq!(root.railway.lines[&line_id].segments[0].segment_id, target_id);
     }
 
     #[test]
     fn segment_commands_handle_errors() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let line_id = LineId::new(WeaverailId::new(50));
 
         let mut pop_empty = PopBackSegmentCommand::new(line_id);

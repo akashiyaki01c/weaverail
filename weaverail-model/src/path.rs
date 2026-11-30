@@ -1,113 +1,182 @@
-//! Weaverailのオブジェクトに対し、パスを用いてアクセスできるようにするモジュール
+//! RNA の動的アクセス機構の一部として、オブジェクトやフィールドへのパスを扱う。
 
-use std::hash::Hasher;
+use std::str::FromStr;
 
-use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-use crate::model::{id::WeaverailId, time::Time};
+use crate::identity::ObjectId;
 
-/// オブジェクトを走査する際のオブジェクトを表す
-#[derive(ts_rs::TS, Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
-pub enum Heddle {
-    /// Null value
-    #[default]
-    Null,
-    /// Id value
-    Id(WeaverailId),
-    /// Boolean value
-    Boolean(bool),
-    /// Unsigned 8bit integer
-    U8(u8),
-    /// Signed 8bit integer
-    I8(i8),
-    /// Unsigned 16bit integer
-    U16(u16),
-    /// Signed 16bit integer
-    I16(i16),
-    /// Unsigned 32bit integer
-    U32(u32),
-    /// Signed 32bit integer
-    I32(i32),
-    /// Unsigned 64bit integer
-    U64(u64),
-    /// Signed 64bit integer
-    I64(i64),
-    /// Unsigned 128bit integer
-    U128(u128),
-    /// Signed 128bit integer
-    I128(i128),
-    /// 32bit float point number
-    F32(f32),
-    /// 64bit float point number
-    F64(f64),
-    /// String value
-    String(String),
-    /// Array value
-    Array(Vec<Heddle>),
-    /// Compount value
-    Compound(#[ts(type = "Record<string, Heddle>")] IndexMap<Heddle, Heddle>),
-    /// Time value
-    Time(Time),
+pub use crate::primitives::heddle::Heddle;
+
+/// パスの構成要素。
+#[derive(ts_rs::TS, Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum PathSegment {
+    /// プロジェクト直下のデータ区分
+    Root(String),
+    /// ObjectId による参照
+    Object(ObjectId),
+    /// フィールド名
+    Field(String),
+    /// 配列・リストの添字
+    Index(usize),
 }
 
-impl Eq for Heddle {}
+/// 構造化されたオブジェクトパス。
+#[derive(ts_rs::TS, Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub struct ObjectPath(pub Vec<PathSegment>);
 
-impl std::hash::Hash for Heddle {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        // enum の discriminant（どのバリアントか）をハッシュ化
-        std::mem::discriminant(self).hash(state);
+impl ObjectPath {
+    pub fn new() -> Self {
+        Self(Vec::new())
+    }
 
-        match self {
-            Heddle::Null => {}
-            Heddle::Id(v) => v.hash(state),
-            Heddle::Boolean(v) => v.hash(state),
-            Heddle::U8(v) => v.hash(state),
-            Heddle::I8(v) => v.hash(state),
-            Heddle::U16(v) => v.hash(state),
-            Heddle::I16(v) => v.hash(state),
-            Heddle::U32(v) => v.hash(state),
-            Heddle::I32(v) => v.hash(state),
-            Heddle::U64(v) => v.hash(state),
-            Heddle::I64(v) => v.hash(state),
-            Heddle::U128(v) => v.hash(state),
-            Heddle::I128(v) => v.hash(state),
+    pub fn root(name: impl Into<String>) -> Self {
+        Self(vec![PathSegment::Root(name.into())])
+    }
 
-            // float はビット列でハッシュ化 (-0.0 と +0.0、NaN の揺れを正規化)
-            Heddle::F32(v) => canonicalize_f32(*v).hash(state),
-            Heddle::F64(v) => canonicalize_f64(*v).hash(state),
+    pub fn push_field(mut self, name: impl Into<String>) -> Self {
+        self.0.push(PathSegment::Field(name.into()));
+        self
+    }
 
-            Heddle::String(v) => v.hash(state),
-            Heddle::Array(v) => v.hash(state),
-            Heddle::Compound(v) => {
-                // IndexMap は内部要素を順序通りにハッシュ化
-                for (k, val) in v {
-                    k.hash(state);
-                    val.hash(state);
+    pub fn push_object(mut self, id: ObjectId) -> Self {
+        self.0.push(PathSegment::Object(id));
+        self
+    }
+
+    pub fn push_index(mut self, index: usize) -> Self {
+        self.0.push(PathSegment::Index(index));
+        self
+    }
+
+    pub fn segments(&self) -> &[PathSegment] {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for ObjectPath {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for (index, segment) in self.0.iter().enumerate() {
+            match segment {
+                PathSegment::Root(name) => {
+                    if index > 0 {
+                        write!(f, ".")?;
+                    }
+                    write!(f, "{name}")?;
                 }
+                PathSegment::Object(id) => write!(f, "[{id}]")?,
+                PathSegment::Field(name) => write!(f, ".{name}")?,
+                PathSegment::Index(index) => write!(f, "[{index}]")?,
             }
-            Heddle::Time(v) => v.hash(state),
         }
+        Ok(())
     }
 }
 
-// 浮動小数点のビット表現の揺れを抑える補助関数
-fn canonicalize_f32(val: f32) -> u32 {
-    if val.is_nan() {
-        0x7fc00000 // 標準的な NaN のビット
-    } else if val == 0.0 {
-        0 // -0.0 も +0.0 と同じビットに揃える
-    } else {
-        val.to_bits()
+/// パス解析のエラー。
+#[derive(Clone, PartialEq, Eq, Debug, thiserror::Error)]
+pub enum PathError {
+    #[error("empty path")]
+    Empty,
+    #[error("invalid path: {0}")]
+    Invalid(String),
+}
+
+impl FromStr for ObjectPath {
+    type Err = PathError;
+
+    /// `RailwayData.Stations[STA_1].Name` 形式のパスを解析する。
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
+        let input = input.trim();
+        if input.is_empty() {
+            return Err(PathError::Empty);
+        }
+
+        let mut segments = Vec::new();
+        let mut rest = input;
+
+        if let Some((head, tail)) = rest.split_once('.') {
+            segments.push(PathSegment::Root(head.to_string()));
+            rest = tail;
+        } else if let Some(index) = rest.find('[') {
+            segments.push(PathSegment::Root(rest[..index].to_string()));
+            rest = &rest[index..];
+        } else {
+            return Err(PathError::Invalid(input.to_string()));
+        }
+
+        while !rest.is_empty() {
+            if !rest.starts_with('.') && !rest.starts_with('[') {
+                let end = rest
+                    .find(|c| c == '.' || c == '[')
+                    .unwrap_or(rest.len());
+                let name = &rest[..end];
+                if name.is_empty() {
+                    return Err(PathError::Invalid(input.to_string()));
+                }
+                segments.push(PathSegment::Field(name.to_string()));
+                rest = &rest[end..];
+            } else if let Some(stripped) = rest.strip_prefix('.') {
+                let end = stripped
+                    .find(|c| c == '.' || c == '[')
+                    .unwrap_or(stripped.len());
+                let name = &stripped[..end];
+                if name.is_empty() {
+                    return Err(PathError::Invalid(input.to_string()));
+                }
+                segments.push(PathSegment::Field(name.to_string()));
+                rest = &stripped[end..];
+            } else if let Some(stripped) = rest.strip_prefix('[') {
+                let end = stripped
+                    .find(']')
+                    .ok_or_else(|| PathError::Invalid(input.to_string()))?;
+                let key = &stripped[..end];
+                if let Ok(index) = key.parse::<usize>() {
+                    segments.push(PathSegment::Index(index));
+                } else if let Ok(id) = key.parse::<ObjectId>() {
+                    segments.push(PathSegment::Object(id));
+                } else {
+                    segments.push(PathSegment::Field(key.to_string()));
+                }
+                rest = &stripped[end + 1..];
+            } else {
+                return Err(PathError::Invalid(input.to_string()));
+            }
+        }
+
+        Ok(Self(segments))
     }
 }
 
-fn canonicalize_f64(val: f64) -> u64 {
-    if val.is_nan() {
-        0x7ff8000000000000
-    } else if val == 0.0 {
-        0
-    } else {
-        val.to_bits()
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_and_display() {
+        let path: ObjectPath = "RailwayData.Stations[STA_1].Name".parse().unwrap();
+        assert_eq!(
+            path.segments(),
+            &[
+                PathSegment::Root("RailwayData".to_string()),
+                PathSegment::Field("Stations".to_string()),
+                PathSegment::Object(ObjectId::new(
+                    crate::identity::ObjectKind::Station,
+                    1,
+                )),
+                PathSegment::Field("Name".to_string()),
+            ]
+        );
+        assert_eq!(path.to_string(), "RailwayData.Stations[STA_1].Name");
+    }
+
+    #[test]
+    fn build_structurally() {
+        let id = ObjectId::new(crate::identity::ObjectKind::Station, 1);
+        let path = ObjectPath::root("RailwayData")
+            .push_field("Stations")
+            .push_object(id)
+            .push_field("Name");
+        assert_eq!(path.segments().len(), 4);
     }
 }

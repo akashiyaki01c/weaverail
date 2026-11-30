@@ -18,6 +18,7 @@ use weaverail_model::{
         train_type::{TrainType, TrainTypeId},
     },
     path::Heddle,
+    project::WeaverailProject,
 };
 use weaverail_operation::command::{
     Command, CommandManager, EmptyEventEmitter,
@@ -55,18 +56,18 @@ fn add_stations(manager: &mut CommandManager) {
 
         if sta_name.contains("\t") {
             let cell: Vec<&str> = sta_name.split("\t").collect();
-            let station = Station::new(StationId::new(manager.root.id_issuer.next()), cell[0]);
+            let station = Station::new(StationId::new(manager.project.id_issuer.next()), cell[0]);
             manager.execute(Box::new(AddStationCommand::new(station.clone())));
             for track_name in cell[1].split(",") {
                 let track = Track::new(
-                    TrackId::new(manager.root.id_issuer.next()),
+                    TrackId::new(manager.project.id_issuer.next()),
                     station.id,
                     track_name,
                 );
                 manager.execute(Box::new(AddTrackCommand::new(track)));
             }
         } else {
-            let id = manager.root.id_issuer.next();
+            let id = manager.project.id_issuer.next();
             manager.execute(Box::new(AddStationCommand::new(Station::new(
                 StationId::new(id),
                 sta_name,
@@ -94,7 +95,7 @@ fn add_new_stations(manager: &mut CommandManager) {
         let jisha = cell[12]; // 自社
         let track_list = cell[14]; // 線路数
 
-        let mut station = Station::new(StationId::new(manager.root.id_issuer.next()), station_name);
+        let mut station = Station::new(StationId::new(manager.project.id_issuer.next()), station_name);
         station
             .properties
             .set("code", Heddle::String(station_code.to_string()));
@@ -135,7 +136,7 @@ fn add_new_stations(manager: &mut CommandManager) {
         manager.execute(Box::new(AddStationCommand::new(station.clone())));
         for track_name in track_list.split(",") {
             let track = Track::new(
-                TrackId::new(manager.root.id_issuer.next()),
+                TrackId::new(manager.project.id_issuer.next()),
                 station.id,
                 track_name,
             );
@@ -147,7 +148,7 @@ fn add_new_stations(manager: &mut CommandManager) {
 fn add_lines(manager: &mut CommandManager) {
     let station = include_str!("./station.csv");
     for line_str in station.split("\n\n") {
-        let id = LineId::new(manager.root.id_issuer.next());
+        let id = LineId::new(manager.project.id_issuer.next());
         let mut line = Line::new(id, "", &[]);
         let mut commands: Vec<Box<dyn Command>> = Vec::new();
         let mut before_name = "".to_string();
@@ -166,9 +167,9 @@ fn add_lines(manager: &mut CommandManager) {
                 continue;
             }
 
-            let id = manager.root.id_issuer.next();
-            let before_station = manager.root.find_station_by_name(&before_name).unwrap();
-            let current_station = manager.root.find_station_by_name(sta_name).unwrap();
+            let id = manager.project.id_issuer.next();
+            let before_station = manager.project.railway.find_station_by_name(&before_name).unwrap();
+            let current_station = manager.project.railway.find_station_by_name(sta_name).unwrap();
             let segment = LineSegment::new(
                 LineSegmentId::new(id),
                 before_station.id,
@@ -197,10 +198,10 @@ fn add_template_trains(manager: &mut CommandManager, input: &str) {
         .skip(2)
         .collect();
     for train_type_index in 0..train_type_name.len() {
-        let template_id = TemplateTrainId::new(manager.root.id_issuer.next());
+        let template_id = TemplateTrainId::new(manager.project.id_issuer.next());
         let train_type = manager
-            .root
-            .find_train_type_by_name(train_type_name.get(train_type_index).unwrap())
+            .project
+            .railway.find_train_type_by_name(train_type_name.get(train_type_index).unwrap())
             .unwrap_or_else(|| panic!("{:?}", train_type_name.get(train_type_index)));
         let mut template_train = TemplateTrain {
             id: template_id,
@@ -220,8 +221,8 @@ fn add_template_trains(manager: &mut CommandManager, input: &str) {
                 .unwrap()
                 .to_string();
             let start_station = manager
-                .root
-                .find_station_by_name(&start_station_name)
+                .project
+                .railway.find_station_by_name(&start_station_name)
                 .unwrap();
             let end_station_name = station_between_name
                 .split("→")
@@ -230,8 +231,8 @@ fn add_template_trains(manager: &mut CommandManager, input: &str) {
                 .unwrap()
                 .to_string();
             let end_station = manager
-                .root
-                .find_station_by_name(&end_station_name)
+                .project
+                .railway.find_station_by_name(&end_station_name)
                 .unwrap();
             let stop_time = str::parse(cells.get(1).unwrap()).unwrap();
             let is_passing = cells.get(2 + train_type_index).unwrap().ends_with("p");
@@ -240,11 +241,11 @@ fn add_template_trains(manager: &mut CommandManager, input: &str) {
 
             if template_train.segments.is_empty() {
                 template_train.start_station = TemplateTrainStation {
-                    id: TemplateTrainStationId::new(manager.root.id_issuer.next()),
+                    id: TemplateTrainStationId::new(manager.project.id_issuer.next()),
                     station_id: start_station.id,
                     track_id: manager
-                        .root
-                        .tracks
+                        .project
+                        .railway.tracks
                         .values()
                         .find(|track| track.name == "1番線" && track.station_id == start_station.id)
                         .unwrap()
@@ -255,11 +256,11 @@ fn add_template_trains(manager: &mut CommandManager, input: &str) {
                     properties: ExtensionProperty::new(),
                 }
             }
-            let segment_id = manager.root.id_issuer.next();
-            let station_id = manager.root.id_issuer.next();
+            let segment_id = manager.project.id_issuer.next();
+            let station_id = manager.project.id_issuer.next();
             let seg_ref = manager
-                .root
-                .find_segment_by_name(&start_station_name, &end_station_name)
+                .project
+                .railway.find_segment_by_name(&start_station_name, &end_station_name)
                 .unwrap();
             let segment = seg_ref.segment_id;
             template_train.segments.push(TemplateTrainSection {
@@ -274,8 +275,8 @@ fn add_template_trains(manager: &mut CommandManager, input: &str) {
                     id: TemplateTrainStationId::new(station_id),
                     station_id: end_station.id,
                     track_id: manager
-                        .root
-                        .tracks
+                        .project
+                        .railway.tracks
                         .values()
                         .find(|track| track.name == "1番線" && track.station_id == end_station.id)
                         .unwrap_or_else(|| panic!("{end_station_name}"))
@@ -292,8 +293,8 @@ fn add_template_trains(manager: &mut CommandManager, input: &str) {
 
         // 暫定処置始まり
         manager
-            .root
-            .template_trains
+            .project
+            .railway.template_trains
             .insert(template_train.id, template_train);
         // 暫定処置終わり
     }
@@ -302,7 +303,7 @@ fn add_template_trains(manager: &mut CommandManager, input: &str) {
 fn add_train_types(manager: &mut CommandManager) {
     let train_types = include_str!("./traintype.csv");
     for train_type in train_types.split("\n") {
-        let id = manager.root.id_issuer.next();
+        let id = manager.project.id_issuer.next();
         manager.execute(Box::new(AddTrainTypeCommand::new(TrainType::new(
             TrainTypeId::new(id),
             train_type,
@@ -311,91 +312,91 @@ fn add_train_types(manager: &mut CommandManager) {
 }
 
 fn add_test_train(manager: &mut CommandManager, is_detail: bool) {
-    let mut timetable = Timetable::new(TimetableId::new(manager.root.id_issuer.next()), "1号表");
+    let mut timetable = Timetable::new(TimetableId::new(manager.project.id_issuer.next()), "1号表");
 
     // 12:00発湊川発姫路行特急
-    let mut train_ltd1 = Train::new(TrainId::new(manager.root.id_issuer.next()), timetable.id);
+    let mut train_ltd1 = Train::new(TrainId::new(manager.project.id_issuer.next()), timetable.id);
     train_ltd1.start_departure_time = Time::new(12, 0, 0);
     train_ltd1.template_segments.push(TemplateSegment {
         template_train_id: manager
-            .root
-            .find_template_train_by_name("神姫線下り-特急")
+            .project
+            .railway.find_template_train_by_name("神姫線下り-特急")
             .unwrap()
             .id,
-        start_station_id: manager.root.find_station_by_name("湊川").unwrap().id,
-        end_station_id: manager.root.find_station_by_name("姫路").unwrap().id,
+        start_station_id: manager.project.railway.find_station_by_name("湊川").unwrap().id,
+        end_station_id: manager.project.railway.find_station_by_name("姫路").unwrap().id,
     });
     manager
-        .root
-        .trains
+        .project
+        .railway.trains
         .insert(train_ltd1.id, train_ltd1.clone());
 
     // 12:10発湊川発姫路行特急
-    let mut train_ltd2 = Train::new(TrainId::new(manager.root.id_issuer.next()), timetable.id);
+    let mut train_ltd2 = Train::new(TrainId::new(manager.project.id_issuer.next()), timetable.id);
     train_ltd2.start_departure_time = Time::new(12, 10, 0);
     train_ltd2.template_segments.push(TemplateSegment {
         template_train_id: manager
-            .root
-            .find_template_train_by_name("神姫線下り-特急")
+            .project
+            .railway.find_template_train_by_name("神姫線下り-特急")
             .unwrap()
             .id,
-        start_station_id: manager.root.find_station_by_name("湊川").unwrap().id,
-        end_station_id: manager.root.find_station_by_name("姫路").unwrap().id,
+        start_station_id: manager.project.railway.find_station_by_name("湊川").unwrap().id,
+        end_station_id: manager.project.railway.find_station_by_name("姫路").unwrap().id,
     });
     manager
-        .root
-        .trains
+        .project
+        .railway.trains
         .insert(train_ltd2.id, train_ltd2.clone());
 
     // 12:20発湊川発姫路行急行
-    let mut train_ltd3 = Train::new(TrainId::new(manager.root.id_issuer.next()), timetable.id);
+    let mut train_ltd3 = Train::new(TrainId::new(manager.project.id_issuer.next()), timetable.id);
     train_ltd3.start_departure_time = Time::new(12, 20, 0);
     train_ltd3.template_segments.push(TemplateSegment {
         template_train_id: manager
-            .root
-            .find_template_train_by_name("神姫線下り-急行")
+            .project
+            .railway.find_template_train_by_name("神姫線下り-急行")
             .unwrap()
             .id,
-        start_station_id: manager.root.find_station_by_name("湊川").unwrap().id,
-        end_station_id: manager.root.find_station_by_name("姫路").unwrap().id,
+        start_station_id: manager.project.railway.find_station_by_name("湊川").unwrap().id,
+        end_station_id: manager.project.railway.find_station_by_name("姫路").unwrap().id,
     });
     manager
-        .root
-        .trains
+        .project
+        .railway.trains
         .insert(train_ltd3.id, train_ltd3.clone());
 
     // 12:02発湊川発姫路行普通
-    let mut train_local = Train::new(TrainId::new(manager.root.id_issuer.next()), timetable.id);
+    let mut train_local = Train::new(TrainId::new(manager.project.id_issuer.next()), timetable.id);
     train_local.start_departure_time = Time::new(12, 2, 0);
     train_local.template_segments.push(TemplateSegment {
         template_train_id: manager
-            .root
-            .find_template_train_by_name("神姫線下り-普通")
+            .project
+            .railway.find_template_train_by_name("神姫線下り-普通")
             .unwrap()
             .id,
-        start_station_id: manager.root.find_station_by_name("湊川").unwrap().id,
-        end_station_id: manager.root.find_station_by_name("姫路").unwrap().id,
+        start_station_id: manager.project.railway.find_station_by_name("湊川").unwrap().id,
+        end_station_id: manager.project.railway.find_station_by_name("姫路").unwrap().id,
     });
     manager
-        .root
-        .trains
+        .project
+        .railway.trains
         .insert(train_local.id, train_local.clone());
 
     // 11:30発姫路発湊川行普通
-    let mut train_local_up = Train::new(TrainId::new(manager.root.id_issuer.next()), timetable.id);
+    let mut train_local_up = Train::new(TrainId::new(manager.project.id_issuer.next()), timetable.id);
     train_local_up.start_departure_time = Time::new(11, 30, 0);
     train_local_up.template_segments.push(TemplateSegment {
         template_train_id: manager
-            .root
-            .find_template_train_by_name("神姫線上り-普通")
+            .project
+            .railway.find_template_train_by_name("神姫線上り-普通")
             .unwrap()
             .id,
-        start_station_id: manager.root.find_station_by_name("姫路").unwrap().id,
-        end_station_id: manager.root.find_station_by_name("湊川").unwrap().id,
+        start_station_id: manager.project.railway.find_station_by_name("姫路").unwrap().id,
+        end_station_id: manager.project.railway.find_station_by_name("湊川").unwrap().id,
     });
     manager
-        .root
-        .trains
+        .project
+        .railway.trains
         .insert(train_local_up.id, train_local_up.clone());
 
     {
@@ -445,7 +446,7 @@ fn add_test_train(manager: &mut CommandManager, is_detail: bool) {
             let start = window[0];
             let end = window[1];
 
-            let segment = manager.root.find_segment_by_name(start, end).unwrap();
+            let segment = manager.project.railway.find_segment_by_name(start, end).unwrap();
             let segment_id = segment.segment_id;
 
             timetable.segment_train_orders.insert(
@@ -492,7 +493,7 @@ fn add_test_train(manager: &mut CommandManager, is_detail: bool) {
             let start = window[0];
             let end = window[1];
 
-            let segment = manager.root.find_segment_by_name(start, end).unwrap();
+            let segment = manager.project.railway.find_segment_by_name(start, end).unwrap();
             let segment_id = segment.segment_id;
 
             timetable
@@ -527,7 +528,7 @@ fn add_test_train(manager: &mut CommandManager, is_detail: bool) {
             let start = window[0];
             let end = window[1];
 
-            let segment = manager.root.find_segment_by_name(start, end).unwrap();
+            let segment = manager.project.railway.find_segment_by_name(start, end).unwrap();
             let segment_id = segment.segment_id;
 
             timetable
@@ -560,7 +561,7 @@ fn add_test_train(manager: &mut CommandManager, is_detail: bool) {
             let start = window[0];
             let end = window[1];
 
-            let segment = manager.root.find_segment_by_name(start, end).unwrap();
+            let segment = manager.project.railway.find_segment_by_name(start, end).unwrap();
             let segment_id = segment.segment_id;
 
             timetable
@@ -622,7 +623,7 @@ fn add_test_train(manager: &mut CommandManager, is_detail: bool) {
             let start = window[0];
             let end = window[1];
 
-            let segment = manager.root.find_segment_by_name(start, end).unwrap();
+            let segment = manager.project.railway.find_segment_by_name(start, end).unwrap();
             let segment_id = segment.segment_id;
 
             timetable
@@ -681,27 +682,27 @@ fn add_test_train(manager: &mut CommandManager, is_detail: bool) {
 
         for i in 0..1080 * 2 {
             let mut train_local =
-                Train::new(TrainId::new(manager.root.id_issuer.next()), timetable.id);
+                Train::new(TrainId::new(manager.project.id_issuer.next()), timetable.id);
             train_local.start_departure_time = Time::new(12, 30 + i * 2, 0);
             train_local.template_segments.push(TemplateSegment {
                 template_train_id: manager
-                    .root
-                    .find_template_train_by_name("神姫線下り-普通")
+                    .project
+                    .railway.find_template_train_by_name("神姫線下り-普通")
                     .unwrap()
                     .id,
-                start_station_id: manager.root.find_station_by_name("湊川").unwrap().id,
-                end_station_id: manager.root.find_station_by_name("姫路").unwrap().id,
+                start_station_id: manager.project.railway.find_station_by_name("湊川").unwrap().id,
+                end_station_id: manager.project.railway.find_station_by_name("姫路").unwrap().id,
             });
             manager
-                .root
-                .trains
+                .project
+                .railway.trains
                 .insert(train_local.id, train_local.clone());
 
             for window in stations.windows(2) {
                 let start = window[0];
                 let end = window[1];
 
-                let segment = manager.root.find_segment_by_name(start, end).unwrap();
+                let segment = manager.project.railway.find_segment_by_name(start, end).unwrap();
                 let segment_id = segment.segment_id;
 
                 let order = timetable.segment_train_orders.get_mut(&segment_id).unwrap();
@@ -759,27 +760,27 @@ fn add_test_train(manager: &mut CommandManager, is_detail: bool) {
 
         for i in 0..1080 * 2 {
             let mut train_local =
-                Train::new(TrainId::new(manager.root.id_issuer.next()), timetable.id);
+                Train::new(TrainId::new(manager.project.id_issuer.next()), timetable.id);
             train_local.start_departure_time = Time::new(12, 30 + i * 2, 0);
             train_local.template_segments.push(TemplateSegment {
                 template_train_id: manager
-                    .root
-                    .find_template_train_by_name("神姫線上り-普通")
+                    .project
+                    .railway.find_template_train_by_name("神姫線上り-普通")
                     .unwrap()
                     .id,
-                start_station_id: manager.root.find_station_by_name("姫路").unwrap().id,
-                end_station_id: manager.root.find_station_by_name("湊川").unwrap().id,
+                start_station_id: manager.project.railway.find_station_by_name("姫路").unwrap().id,
+                end_station_id: manager.project.railway.find_station_by_name("湊川").unwrap().id,
             });
             manager
-                .root
-                .trains
+                .project
+                .railway.trains
                 .insert(train_local.id, train_local.clone());
 
             for window in stations.windows(2) {
                 let start = window[0];
                 let end = window[1];
 
-                let segment = manager.root.find_segment_by_name(start, end).unwrap();
+                let segment = manager.project.railway.find_segment_by_name(start, end).unwrap();
                 let segment_id = segment.segment_id;
 
                 let order = timetable.segment_train_orders.get_mut(&segment_id).unwrap();
@@ -788,7 +789,7 @@ fn add_test_train(manager: &mut CommandManager, is_detail: bool) {
         }
     }
 
-    manager.root.timetables.insert(timetable.id, timetable);
+    manager.project.railway.timetables.insert(timetable.id, timetable);
 }
 
 fn add_diagram_view_setting(manager: &mut CommandManager) {
@@ -841,14 +842,14 @@ fn add_diagram_view_setting(manager: &mut CommandManager) {
     .rev()
     .collect();
 
-    let id = manager.root.id_issuer.next();
+    let id = manager.project.id_issuer.next();
     let mut segments = vec![];
 
     for window in stations1.windows(2) {
         let start = window[0];
         let end = window[1];
 
-        let segment = manager.root.find_segment_by_name(start, end).unwrap();
+        let segment = manager.project.railway.find_segment_by_name(start, end).unwrap();
         let segment_id = segment.segment_id;
 
         segments.push(DiagramViewSegment::StationBetween {
@@ -865,7 +866,7 @@ fn add_diagram_view_setting(manager: &mut CommandManager) {
         let start = window[0];
         let end = window[1];
 
-        let segment = manager.root.find_segment_by_name(start, end).unwrap();
+        let segment = manager.project.railway.find_segment_by_name(start, end).unwrap();
         let segment_id = segment.segment_id;
 
         segments.push(DiagramViewSegment::StationBetween {
@@ -884,12 +885,13 @@ fn add_diagram_view_setting(manager: &mut CommandManager) {
     };
 
     manager
-        .root
-        .diagram_view_settings
+        .project
+        .views
+        .diagram_views
         .insert(settings.id, settings);
 }
 
-pub fn get_test_data() -> CommandManager {
+pub fn get_test_data() -> WeaverailProject {
     let mut manager = CommandManager::new(Box::new(EmptyEventEmitter));
     // add_stations(&mut manager);
     add_new_stations(&mut manager);
@@ -901,10 +903,10 @@ pub fn get_test_data() -> CommandManager {
     add_template_trains(&mut manager, include_str!("./hanshin_up.tsv"));
     add_test_train(&mut manager, true);
     add_diagram_view_setting(&mut manager);
-    manager
+    manager.project
 }
 
-pub fn get_test_data_shortly() -> CommandManager {
+pub fn get_test_data_shortly() -> WeaverailProject {
     let mut manager = CommandManager::new(Box::new(EmptyEventEmitter));
     add_stations(&mut manager);
     add_lines(&mut manager);
@@ -915,7 +917,7 @@ pub fn get_test_data_shortly() -> CommandManager {
     add_template_trains(&mut manager, include_str!("./hanshin_up.tsv"));
     add_test_train(&mut manager, false);
     add_diagram_view_setting(&mut manager);
-    manager
+    manager.project
 }
 
 #[test]
@@ -923,13 +925,13 @@ fn test() {
     use weaverail_model::primitives::total_sizable::TotalSizable;
 
     let start = std::time::Instant::now();
-    let manager = get_test_data();
+    let project = get_test_data();
     let duration = start.elapsed();
     println!("モデル初期化時間: {}ms", duration.as_millis());
-    println!("モデルのサイズ: {}", manager.root.get_total_memory_size());
+    println!("モデルのサイズ: {}", project.get_total_memory_size());
 
     let mut file = std::fs::File::create("./test.ron").unwrap();
-    let serialized = ron::to_string(&manager.root).unwrap();
+    let serialized = ron::to_string(&project).unwrap();
     let bytes = serialized.as_bytes();
     let bytes = zstd::encode_all(bytes, 0).unwrap();
     std::io::Write::write(&mut file, bytes.as_slice()).unwrap();

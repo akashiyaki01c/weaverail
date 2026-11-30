@@ -1,7 +1,7 @@
 use weaverail_model::{
     event::EmitEventType,
     model::{
-        DiagramRoot,
+        WeaverailProject,
         track::{Track, TrackId},
     },
 };
@@ -23,20 +23,20 @@ impl AddTrackCommand {
 impl Command for AddTrackCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.add_track(self.track.clone())?;
+        obj.railway.add_track(self.track.clone())?;
         emitter.emit(EmitEventType::TrackAdded, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.delete_track(self.track.id)?;
+        obj.railway.delete_track(self.track.id)?;
         emitter.emit(EmitEventType::TrackDeleted, "");
         Ok(())
     }
@@ -61,10 +61,10 @@ impl RemoveTrackCommand {
 impl Command for RemoveTrackCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        let track = obj.delete_track(self.track_id)?;
+        let track = obj.railway.delete_track(self.track_id)?;
         self.track = Some(track);
         emitter.emit(EmitEventType::TrackDeleted, "");
         Ok(())
@@ -72,11 +72,11 @@ impl Command for RemoveTrackCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         if let Some(track) = self.track.clone() {
-            obj.add_track(track)?;
+            obj.railway.add_track(track)?;
         }
         emitter.emit(EmitEventType::TrackAdded, "");
         Ok(())
@@ -106,11 +106,11 @@ impl RenameTrackCommand {
 impl Command for RenameTrackCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let track = obj
-            .tracks
+            .railway.tracks
             .get_mut(&self.track_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_name = Some(track.name.clone());
@@ -121,11 +121,11 @@ impl Command for RenameTrackCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let track = obj
-            .tracks
+            .railway.tracks
             .get_mut(&self.track_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         if let Some(name) = &self.old_name {
@@ -146,26 +146,26 @@ mod tests {
 
     #[test]
     fn rename_track_command_restores_name() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let station_id = StationId::new(WeaverailId::new(1));
         let track_id = TrackId::new(WeaverailId::new(2));
-        root.add_station(Station::new(station_id, "A")).unwrap();
-        root.add_track(Track::new(track_id, station_id, "1"))
+        root.railway.add_station(Station::new(station_id, "A")).unwrap();
+        root.railway.add_track(Track::new(track_id, station_id, "1"))
             .unwrap();
         let mut command = RenameTrackCommand::new(track_id, "2");
         command
             .redo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.tracks[&track_id].name, "2");
+        assert_eq!(root.railway.tracks[&track_id].name, "2");
         command
             .undo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.tracks[&track_id].name, "1");
+        assert_eq!(root.railway.tracks[&track_id].name, "1");
     }
 
     #[test]
     fn rename_track_command_handles_missing_track() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let invalid_id = TrackId::new(WeaverailId::new(99));
         let mut command = RenameTrackCommand::new(invalid_id, "new");
         assert_eq!(

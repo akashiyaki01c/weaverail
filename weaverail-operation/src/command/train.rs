@@ -1,7 +1,7 @@
 use weaverail_model::{
     event::EmitEventType,
     model::{
-        DiagramRoot,
+        WeaverailProject,
         time::Time,
         timetable::TimetableId,
         train::{TemplateSegment, Train, TrainId},
@@ -29,20 +29,20 @@ impl AddTrainCommand {
 impl Command for AddTrainCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.add_train(self.train.clone())?;
+        obj.railway.add_train(self.train.clone())?;
         emitter.emit(EmitEventType::TrainAdded, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.delete_train(self.train.id)?;
+        obj.railway.delete_train(self.train.id)?;
         emitter.emit(EmitEventType::TrainDeleted, "");
         Ok(())
     }
@@ -67,19 +67,19 @@ impl RemoveTrainCommand {
 impl Command for RemoveTrainCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        self.train = Some(obj.delete_train(self.train_id)?);
+        self.train = Some(obj.railway.delete_train(self.train_id)?);
         emitter.emit(EmitEventType::TrainDeleted, "");
         Ok(())
     }
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.add_train(self.train.clone().ok_or(CommandError::Inconsistent)?)?;
+        obj.railway.add_train(self.train.clone().ok_or(CommandError::Inconsistent)?)?;
         emitter.emit(EmitEventType::TrainAdded, "");
         Ok(())
     }
@@ -106,11 +106,11 @@ impl RenameTrainCommand {
 impl Command for RenameTrainCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let train = obj
-            .trains
+            .railway.trains
             .get_mut(&self.train_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_name = Some(train.name.clone());
@@ -120,11 +120,11 @@ impl Command for RenameTrainCommand {
     }
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let train = obj
-            .trains
+            .railway.trains
             .get_mut(&self.train_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         train.name = self.old_name.clone().ok_or(CommandError::Inconsistent)?;
@@ -154,11 +154,11 @@ impl ChangeDepartureTimeCommand {
 impl Command for ChangeDepartureTimeCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let train = obj
-            .trains
+            .railway.trains
             .get_mut(&self.train_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_time = Some(train.start_departure_time);
@@ -168,10 +168,10 @@ impl Command for ChangeDepartureTimeCommand {
     }
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.trains
+        obj.railway.trains
             .get_mut(&self.train_id)
             .ok_or(CommandError::TargetObjectNotFound)?
             .start_departure_time = self.old_time.ok_or(CommandError::Inconsistent)?;
@@ -201,11 +201,11 @@ impl ReplaceTrainOperationCommand {
 impl Command for ReplaceTrainOperationCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let train = obj
-            .trains
+            .railway.trains
             .get_mut(&self.train_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_segments = Some(std::mem::replace(
@@ -217,10 +217,10 @@ impl Command for ReplaceTrainOperationCommand {
     }
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.trains
+        obj.railway.trains
             .get_mut(&self.train_id)
             .ok_or(CommandError::TargetObjectNotFound)?
             .template_segments = self
@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn train_commands_restore_values() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let train_id = TrainId::new(WeaverailId::new(1));
         let timetable_id = TimetableId::new(WeaverailId::new(2));
         let template_id = TemplateTrainId::new(WeaverailId::new(3));
@@ -259,53 +259,53 @@ mod tests {
         let mut train = Train::new(train_id, timetable_id);
         train.name = "local".to_string();
         train.template_segments = vec![original.clone()];
-        root.add_train(train).unwrap();
+        root.railway.add_train(train).unwrap();
 
         let mut rename = RenameTrainCommand::new(train_id, "rapid");
         rename
             .redo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.trains[&train_id].name, "rapid");
+        assert_eq!(root.railway.trains[&train_id].name, "rapid");
         rename
             .undo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.trains[&train_id].name, "local");
+        assert_eq!(root.railway.trains[&train_id].name, "local");
 
         let new_time = Time::new(6, 30, 0);
         let mut departure = ChangeDepartureTimeCommand::new(train_id, new_time);
         departure
             .redo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.trains[&train_id].start_departure_time, new_time);
+        assert_eq!(root.railway.trains[&train_id].start_departure_time, new_time);
         departure
             .undo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.trains[&train_id].start_departure_time, Time::default());
+        assert_eq!(root.railway.trains[&train_id].start_departure_time, Time::default());
 
         let mut replace = ReplaceTrainOperationCommand::new(train_id, vec![replacement]);
         replace
             .redo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.trains[&train_id].template_segments.len(), 1);
+        assert_eq!(root.railway.trains[&train_id].template_segments.len(), 1);
         replace
             .undo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.trains[&train_id].template_segments, vec![original]);
+        assert_eq!(root.railway.trains[&train_id].template_segments, vec![original]);
 
         let mut remove = RemoveTrainCommand::new(train_id);
         remove
             .redo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert!(!root.trains.contains_key(&train_id));
+        assert!(!root.railway.trains.contains_key(&train_id));
         remove
             .undo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert!(root.trains.contains_key(&train_id));
+        assert!(root.railway.trains.contains_key(&train_id));
     }
 
     #[test]
     fn train_commands_handle_missing_train() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let invalid_id = TrainId::new(WeaverailId::new(99));
 
         let mut rename = RenameTrainCommand::new(invalid_id, "new");

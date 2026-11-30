@@ -1,65 +1,67 @@
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
-use weaverail_model::{id_issuer::IdIssuer, metadata::Metadata, model::ExtensionProperty};
+use weaverail_model::{id_issuer::IdIssuer, metadata::ProjectMetadata, model::ExtensionProperty};
 
-/// ディレクトリのバージョン
+/// ディレクトリ形式のプロジェクト設定を表す `project.ron`。
 #[derive(Serialize, Deserialize)]
-pub enum DirectoryVersion {
-    /// version 0.1
-    V01 = 1,
-}
-
-/// ディレクトリのプロジェクト設定を表すファイル
-#[derive(Serialize, Deserialize)]
-pub struct DirectoryProject {
-    /// ディレクトリのバージョン
-    pub directory_version_format: DirectoryVersion,
-    /// パス設定
+pub struct ProjectDirectory {
+    pub format_version: u32,
+    pub header: ProjectHeader,
     pub path: PathSettings,
 }
-impl Default for DirectoryProject {
+
+impl Default for ProjectDirectory {
     fn default() -> Self {
         Self {
-            directory_version_format: DirectoryVersion::V01,
-            path: Default::default(),
+            format_version: crate::ProjectFormatVersion::V01 as u32,
+            header: ProjectHeader::default(),
+            path: PathSettings::default(),
         }
     }
 }
 
-/// パス設定
-#[derive(Serialize, Deserialize)]
+/// プロジェクト直下の情報（コレクション以外）。
+#[derive(Serialize, Deserialize, Default)]
+pub struct ProjectHeader {
+    pub metadata: ProjectMetadata,
+    pub id_issuer: IdIssuer,
+    pub version: u32,
+    pub properties: ExtensionProperty,
+}
+
+/// ファイル配置。
+#[derive(Clone, Serialize, Deserialize)]
 pub struct PathSettings {
-    pub root_path: PathBuf,
+    pub railway_dir: PathBuf,
+    pub views_dir: PathBuf,
     pub stations_path: PathBuf,
     pub tracks_path: PathBuf,
     pub segments_path: PathBuf,
     pub lines_path: PathBuf,
     pub train_types_path: PathBuf,
     pub template_trains_path: PathBuf,
-    pub timetables_path: Vec<PathBuf>,
-    pub trains_path: Vec<PathBuf>,
-}
-impl Default for PathSettings {
-    fn default() -> Self {
-        Self {
-            root_path: PathBuf::from("model").join("root.ron"),
-            stations_path: PathBuf::from("model").join("stations.ron"),
-            tracks_path: PathBuf::from("model").join("tracks.ron"),
-            segments_path: PathBuf::from("model").join("segments.ron"),
-            lines_path: PathBuf::from("model").join("lines.ron"),
-            train_types_path: PathBuf::from("model").join("train_types.ron"),
-            template_trains_path: PathBuf::from("model").join("template_train.ron"),
-            timetables_path: vec![],
-            trains_path: vec![],
-        }
-    }
+    pub timetables_dir: PathBuf,
+    pub trains_dir: PathBuf,
+    pub diagram_views_path: PathBuf,
 }
 
-#[derive(Serialize, Deserialize)]
-pub struct RootFile {
-    pub properties: ExtensionProperty,
-    pub id_issuer: IdIssuer,
-    pub version: u32,
-    pub metadata: Metadata,
+impl Default for PathSettings {
+    fn default() -> Self {
+        let railway_dir = PathBuf::from("model").join("railway");
+        let views_dir = PathBuf::from("model").join("views");
+        Self {
+            stations_path: railway_dir.join("stations.ron"),
+            tracks_path: railway_dir.join("tracks.ron"),
+            segments_path: railway_dir.join("segments.ron"),
+            lines_path: railway_dir.join("lines.ron"),
+            train_types_path: railway_dir.join("train_types.ron"),
+            template_trains_path: railway_dir.join("template_trains.ron"),
+            timetables_dir: railway_dir.join("timetables"),
+            trains_dir: railway_dir.join("trains"),
+            diagram_views_path: views_dir.join("diagram_views.ron"),
+            railway_dir,
+            views_dir,
+        }
+    }
 }

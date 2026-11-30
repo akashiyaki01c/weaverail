@@ -1,7 +1,7 @@
 use weaverail_model::{
     event::EmitEventType,
     model::{
-        DiagramRoot,
+        WeaverailProject,
         station::{Station, StationId},
     },
 };
@@ -24,20 +24,20 @@ impl AddStationCommand {
 impl Command for AddStationCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.add_station(self.station.clone())?;
+        obj.railway.add_station(self.station.clone())?;
         emitter.emit(EmitEventType::StationAdded, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.delete_station(self.station.id)?;
+        obj.railway.delete_station(self.station.id)?;
         emitter.emit(EmitEventType::StationDeleted, "");
         Ok(())
     }
@@ -63,10 +63,10 @@ impl RemoveStationCommand {
 impl Command for RemoveStationCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        let station = obj.delete_station(self.station_id)?;
+        let station = obj.railway.delete_station(self.station_id)?;
         self.station = Some(station);
         emitter.emit(EmitEventType::StationDeleted, "");
         Ok(())
@@ -74,11 +74,11 @@ impl Command for RemoveStationCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         if let Some(station) = self.station.clone() {
-            obj.add_station(station)?;
+            obj.railway.add_station(station)?;
         }
         emitter.emit(EmitEventType::StationAdded, "");
         Ok(())
@@ -106,11 +106,11 @@ impl RenameStationCommand {
 impl Command for RenameStationCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let station = obj
-            .stations
+            .railway.stations
             .get_mut(&self.station_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_name = Some(station.name.to_string());
@@ -121,11 +121,11 @@ impl Command for RenameStationCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let station = obj
-            .stations
+            .railway.stations
             .get_mut(&self.station_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         if let Some(name) = &self.old_name {

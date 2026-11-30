@@ -5,13 +5,13 @@
 use crate::path::Heddle;
 use crate::{
     error::ModelError,
-    model::{DiagramRoot, ExtensionProperty, PropertiableObject},
+    model::{RailwayData, ExtensionProperty, PropertiableObject},
     weaverail_id,
 };
 
 use indexmap::map::Entry;
 use serde::{Deserialize, Serialize};
-weaverail_id!(StationId, "STA_");
+weaverail_id!(StationId, "STA_", Station);
 
 /// Weaverail上の1つの駅を表す構造体
 #[derive(
@@ -42,7 +42,7 @@ impl Station {
     }
 }
 
-impl DiagramRoot {
+impl RailwayData {
     /// 駅を追加する関数
     /// 計算オーダは `O(1)`
     /// 既に同一IDの駅が存在している場合はエラーを返す
@@ -140,10 +140,10 @@ mod tests {
         assert_eq!(station.name, "北梅田");
     }
 
-    /// DiagramRoot に Station を追加・削除できることをテスト
+    /// RailwayData に Station を追加・削除できることをテスト
     #[test]
     fn test_add_and_delete_station() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let station_id = StationId::new(WeaverailId::new(1));
         let station = Station::new(station_id, "京都");
 
@@ -162,7 +162,7 @@ mod tests {
     /// 同一IDの Station を2つ追加しようとするとエラーになることをテスト
     #[test]
     fn test_duplicate_station_id_error() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let station_id = StationId::new(WeaverailId::new(1));
         let station1 = Station::new(station_id, "梅田");
         let station2 = Station::new(station_id, "北梅田");
@@ -179,7 +179,7 @@ mod tests {
     /// 存在しない Station ID を削除しようとするとエラーになることをテスト
     #[test]
     fn test_delete_nonexistent_station() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let station_id = StationId::new(WeaverailId::new(1));
 
         let result = root.delete_station(station_id);
@@ -190,7 +190,7 @@ mod tests {
     /// Station を名前で検索できることをテスト
     #[test]
     fn test_find_station_by_name() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let station1 = Station::new(StationId::new(WeaverailId::new(1)), "京都");
         let station2 = Station::new(StationId::new(WeaverailId::new(2)), "大阪");
 
@@ -237,7 +237,7 @@ mod tests {
     /// Station を validate できることをテスト
     #[test]
     fn test_validate_station() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let station_id = StationId::new(WeaverailId::new(1));
         let station = Station::new(station_id, "大阪");
 
@@ -254,7 +254,7 @@ mod tests {
     /// 複数の Station を追加・管理できることをテスト
     #[test]
     fn test_multiple_stations() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let mut station_ids = Vec::new();
 
         // 5つの駅を追加

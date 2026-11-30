@@ -1,9 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import { DiagramRoot } from "../types";
+import { WeaverailProject } from "../types";
 import { StationApi } from "./station";
 
 export interface WeaverailOpsApi {
-	getRoot(): Promise<DiagramRoot>;
+	getProject(): Promise<WeaverailProject>;
 	redo(): void;
 	undo(): void;
 	redoable(): Promise<boolean>;
@@ -13,8 +13,8 @@ export interface WeaverailOpsApi {
 
 /** WeaverailのAPI群を表すオブジェクト */
 export class WeaverailOpsApiObject {
-	public async getRoot(): Promise<DiagramRoot> {
-		return await invoke("get_root");
+	public async getProject(): Promise<WeaverailProject> {
+		return await invoke("get_project");
 	}
 	public async redo() {
 		await invoke("redo");

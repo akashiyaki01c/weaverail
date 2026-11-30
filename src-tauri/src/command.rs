@@ -95,7 +95,7 @@ pub async fn get_svg(
         .lock()
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
-        .root;
+        .project;
     let result_svg = &mut result_svg
         .lock()
         .map_err(|_| CommandError::MutexLockError)?;
@@ -161,7 +161,7 @@ pub async fn get_warp_coords(
             .lock()
             .map_err(|_| CommandError::MutexLockError)?
             .command_manager
-            .root,
+            .project,
         view_settings_id,
     )?;
     Ok(coords)
@@ -177,7 +177,7 @@ pub async fn get_warp_stations(
             .lock()
             .map_err(|_| CommandError::MutexLockError)?
             .command_manager
-            .root,
+            .project,
         view_settings_id,
     )?;
     Ok(coords)

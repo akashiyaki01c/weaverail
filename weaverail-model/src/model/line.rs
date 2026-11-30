@@ -11,14 +11,14 @@ use crate::path::Heddle;
 use crate::{
     error::ModelError,
     model::{
-        DiagramRoot, ExtensionProperty, PropertiableObject,
+        RailwayData, ExtensionProperty, PropertiableObject,
         line_segment::{LineSegment, LineSegmentId},
         station::{Station, StationId},
     },
     weaverail_id,
 };
 
-weaverail_id!(LineId, "LIN_");
+weaverail_id!(LineId, "LIN_", Line);
 
 /// 駅間への参照を表す構造体
 #[derive(
@@ -69,7 +69,7 @@ impl Line {
 
     /// 駅間リストを取得する関数
     /// 計算量は `O(segments.len())`
-    pub fn segments<'a>(&self, root: &'a DiagramRoot) -> Result<Vec<&'a LineSegment>, ModelError> {
+    pub fn segments<'a>(&self, root: &'a RailwayData) -> Result<Vec<&'a LineSegment>, ModelError> {
         self.segments
             .iter()
             .map(|id| {
@@ -83,7 +83,7 @@ impl Line {
     /// 最初の駅間を取得する関数
     pub fn first_segment<'a>(
         &self,
-        root: &'a DiagramRoot,
+        root: &'a RailwayData,
     ) -> Result<Option<(&'a LineSegment, bool)>, ModelError> {
         if let Some(segment_id) = self.segments.first() {
             if let Some(segment) = root.segments.get(&segment_id.segment_id) {
@@ -99,7 +99,7 @@ impl Line {
     /// 最後の駅間を取得する関数
     pub fn last_segment<'a>(
         &self,
-        root: &'a DiagramRoot,
+        root: &'a RailwayData,
     ) -> Result<Option<(&'a LineSegment, bool)>, ModelError> {
         if let Some(segment_id) = self.segments.last() {
             if let Some(segment) = root.segments.get(&segment_id.segment_id) {
@@ -113,7 +113,7 @@ impl Line {
     }
 
     /// 先頭の駅IDを返す関数
-    pub fn first_station_id(&self, root: &DiagramRoot) -> Result<Option<StationId>, ModelError> {
+    pub fn first_station_id(&self, root: &RailwayData) -> Result<Option<StationId>, ModelError> {
         let segment = self.first_segment(root)?;
         if let Some(segment) = segment {
             if segment.1 {
@@ -127,7 +127,7 @@ impl Line {
     }
 
     /// 末尾の駅IDを返す関数
-    pub fn last_station_id(&self, root: &DiagramRoot) -> Result<Option<StationId>, ModelError> {
+    pub fn last_station_id(&self, root: &RailwayData) -> Result<Option<StationId>, ModelError> {
         let segment = self.last_segment(root)?;
         if let Some(segment) = segment {
             if segment.1 {
@@ -155,7 +155,7 @@ impl PropertiableObject for Line {
     }
 }
 
-impl DiagramRoot {
+impl RailwayData {
     /// 路線を追加する関数
     /// 計算オーダは`O(1)`
     /// 既に同一IDの路線が存在している場合はエラーを返す
@@ -413,10 +413,10 @@ mod tests {
         assert_eq!(line.name, "七夕線");
     }
 
-    /// DiagramRoot に Line を追加・削除できることをテスト
+    /// RailwayData に Line を追加・削除できることをテスト
     #[test]
     fn test_add_and_delete_line() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let line_id = LineId::new(WeaverailId::new(1));
         let line = Line::new(line_id, "神明線", &[]);
 
@@ -435,7 +435,7 @@ mod tests {
     /// 同一IDの Line を2つ追加しようとするとエラーになることをテスト
     #[test]
     fn test_duplicate_line_id_error() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let line_id = LineId::new(WeaverailId::new(1));
         let line1 = Line::new(line_id, "神明線", &[]);
         let line2 = Line::new(line_id, "七夕線", &[]);
@@ -452,7 +452,7 @@ mod tests {
     /// 存在しない Line ID を削除しようとするとエラーになることをテスト
     #[test]
     fn test_delete_nonexistent_line() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let line_id = LineId::new(WeaverailId::new(1));
 
         let result = root.delete_line(line_id);
@@ -513,7 +513,7 @@ mod tests {
     /// 複数の Line を追加・管理できることをテスト
     #[test]
     fn test_multiple_lines() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let mut line_ids = Vec::new();
 
         // 5つの路線を追加
@@ -537,7 +537,7 @@ mod tests {
     /// Line が空の segments を持つ場合、first_segment は None を返す
     #[test]
     fn test_first_segment_empty() {
-        let root = DiagramRoot::default();
+        let root = RailwayData::default();
         let line_id = LineId::new(WeaverailId::new(1));
         let line = Line::new(line_id, "神明線", &[]);
 
@@ -549,7 +549,7 @@ mod tests {
     /// Line が空の segments を持つ場合、last_segment は None を返す
     #[test]
     fn test_last_segment_empty() {
-        let root = DiagramRoot::default();
+        let root = RailwayData::default();
         let line_id = LineId::new(WeaverailId::new(1));
         let line = Line::new(line_id, "神明線", &[]);
 

@@ -1,4 +1,4 @@
-use weaverail_model::{error::ModelError, event::EmitEventType, model::DiagramRoot};
+use weaverail_model::{error::ModelError, event::EmitEventType, project::WeaverailProject};
 
 pub mod command_manager;
 pub mod line;
@@ -11,6 +11,7 @@ pub mod track;
 pub mod train;
 pub mod train_type;
 pub mod script;
+pub mod train_order;
 
 /// フロントエンド側へのイベント通知を行う構造体
 pub trait EventEmitter: Send + Sync {
@@ -31,14 +32,14 @@ pub trait Command: Send + Sync {
     /// やり直す動作
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError>;
 
     /// 元に戻す動作
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError>;
 }
@@ -66,3 +67,4 @@ pub enum CommandError {
 }
 
 pub use command_manager::CommandManager;
+pub use train_order::SetTrainOrderCommand;

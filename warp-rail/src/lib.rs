@@ -14,11 +14,11 @@ const DEFAULT_BLANK_TIME: Time = Time::new(0, 2, 0);
 
 /// ダイヤグラム上のY座標を求める
 pub fn warp_coords(
-    root: &DiagramRoot,
+    root: &WeaverailProject,
     settings_id: DiagramViewSettingsId,
 ) -> Result<HashMap<LineSegmentId, ResultWarpCoords>, ModelError> {
     let settings = root
-        .diagram_view_settings
+        .views.diagram_views
         .get(&settings_id)
         .ok_or(ModelError::ObjectNotFound)?;
     let mut result = HashMap::new();
@@ -30,7 +30,7 @@ pub fn warp_coords(
             }
             DiagramViewSegment::StationBetween { segment } => {
                 let upper_y = current_y;
-                let segments = root.get_template_segments(segment.segment_id);
+                let segments = root.railway.get_template_segments(segment.segment_id);
                 let time = segments
                     .iter()
                     .max_by(|x, y| x.running_time.cmp(&y.running_time));
@@ -59,7 +59,7 @@ pub fn warp_coords(
 
 /// 駅座標情報を求める関数
 pub fn warp_stations(
-    root: &DiagramRoot,
+    root: &WeaverailProject,
     settings_id: DiagramViewSettingsId,
 ) -> Result<Vec<ResultWarpStations>, ModelError> {
     let warp = warp_coords(root, settings_id)?;
@@ -67,14 +67,14 @@ pub fn warp_stations(
 
     for coord in warp.values() {
         let segment = root
-            .segments
+            .railway.segments
             .get(&coord.segment_id)
             .ok_or(ModelError::ObjectNotFound)?;
 
         let start_sta = if coord.is_reversed {
-            segment.end_station(root)?
+            segment.end_station(&root.railway)?
         } else {
-            segment.start_station(root)?
+            segment.start_station(&root.railway)?
         };
         if !result.iter().any(|v| v.y_coord == coord.upper_y) {
             result.push(ResultWarpStations {
@@ -85,9 +85,9 @@ pub fn warp_stations(
         }
 
         let end_sta = if coord.is_reversed {
-            segment.start_station(root)?
+            segment.start_station(&root.railway)?
         } else {
-            segment.end_station(root)?
+            segment.end_station(&root.railway)?
         };
         if !result.iter().any(|v| v.y_coord == coord.lower_y) {
             result.push(ResultWarpStations {
@@ -102,19 +102,19 @@ pub fn warp_stations(
 }
 
 fn get_coord(
-    root: &DiagramRoot,
+    root: &WeaverailProject,
     coords: &HashMap<LineSegmentId, ResultWarpCoords>,
     segment_id: LineSegmentId,
     station_id: StationId,
 ) -> Result<f64, ModelError> {
     let segment = root
-        .segments
+        .railway.segments
         .get(&segment_id)
         .ok_or(ModelError::ObjectNotFound)?;
     let coord = coords.get(&segment_id).ok_or(ModelError::ObjectNotFound)?;
 
     let mut result = false;
-    if segment.start_station(root)?.id == station_id {
+    if segment.start_station(&root.railway)?.id == station_id {
         result = !result;
     }
     if coord.is_reversed {
@@ -125,7 +125,7 @@ fn get_coord(
 }
 
 pub fn get_svg(
-    root: &DiagramRoot,
+    root: &WeaverailProject,
     timetable_id: TimetableId,
     obj: &WeftTempObj,
     node_array: &[usize],
@@ -145,7 +145,7 @@ pub fn get_svg(
     }
 
     let result: Result<Vec<_>, _> = root
-        .trains
+        .railway.trains
         .values()
         .filter(|train| train.timetable_id == timetable_id)
         .map(|train| {

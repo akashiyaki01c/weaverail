@@ -18,11 +18,11 @@ pub struct ResultWeftTime {
     pub station_id: StationId,
     pub arrival_time: Option<Time>,
     pub departure_time: Option<Time>,
-    pub stop_type: StopType,
+    pub stop_type: WeftStopType,
 }
 
 #[derive(ts_rs::TS, Clone, PartialEq, Debug, Serialize, Deserialize, Default)]
-pub enum StopType {
+pub enum WeftStopType {
     #[default]
     Stop,
     Pass,
@@ -49,7 +49,7 @@ pub struct WeftNode {
     /// 駅間ID
     pub segment_id: LineSegmentId,
     /// 停車パターン
-    pub stop_type: StopType,
+    pub stop_type: WeftStopType,
     /// グラフへのエッジ
     pub edges: SmallVec<[(NodeId, Time); 2]>,
     /// ノードの種類

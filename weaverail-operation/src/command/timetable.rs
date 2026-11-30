@@ -1,7 +1,7 @@
 use weaverail_model::{
     event::EmitEventType,
     model::{
-        DiagramRoot,
+        WeaverailProject,
         timetable::{Timetable, TimetableId},
     },
 };
@@ -23,20 +23,20 @@ impl AddTimetableCommand {
 impl Command for AddTimetableCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.add_timetable(self.timetable.clone())?;
+        obj.railway.add_timetable(self.timetable.clone())?;
         emitter.emit(EmitEventType::TimetableAdded, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.delete_timetable(self.timetable.id)?;
+        obj.railway.delete_timetable(self.timetable.id)?;
         emitter.emit(EmitEventType::TimetableDeleted, "");
         Ok(())
     }
@@ -61,10 +61,10 @@ impl RemoveTimetableCommand {
 impl Command for RemoveTimetableCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        let timetable = obj.delete_timetable(self.timetable_id)?;
+        let timetable = obj.railway.delete_timetable(self.timetable_id)?;
         self.timetable = Some(timetable);
         emitter.emit(EmitEventType::TimetableDeleted, "");
         Ok(())
@@ -72,11 +72,11 @@ impl Command for RemoveTimetableCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         if let Some(timetable) = self.timetable.clone() {
-            obj.add_timetable(timetable)?;
+            obj.railway.add_timetable(timetable)?;
         }
         emitter.emit(EmitEventType::TimetableAdded, "");
         Ok(())
@@ -106,11 +106,11 @@ impl RenameTimetableCommand {
 impl Command for RenameTimetableCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let timetable = obj
-            .timetables
+            .railway.timetables
             .get_mut(&self.timetable_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_name = Some(timetable.name.clone());
@@ -121,11 +121,11 @@ impl Command for RenameTimetableCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let timetable = obj
-            .timetables
+            .railway.timetables
             .get_mut(&self.timetable_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         if let Some(name) = &self.old_name {
@@ -169,11 +169,11 @@ impl ChangeTrainOrderCommand {
 impl Command for ChangeTrainOrderCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let timetable = obj
-            .timetables
+            .railway.timetables
             .get_mut(&self.timetable_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         let orders = timetable
@@ -196,7 +196,7 @@ impl Command for ChangeTrainOrderCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         std::mem::swap(&mut self.from_index, &mut self.to_index);
@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn timetable_commands_restore_name_and_train_order() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let timetable_id = TimetableId::new(WeaverailId::new(1));
         let segment_id = LineSegmentId::new(WeaverailId::new(2));
         let first = TrainId::new(WeaverailId::new(3));
@@ -231,24 +231,24 @@ mod tests {
         };
         let mut timetable = Timetable::new(timetable_id, "weekday");
         timetable.segment_train_orders.insert(segment_id, orders);
-        root.add_timetable(timetable).unwrap();
+        root.railway.add_timetable(timetable).unwrap();
 
         let mut rename = RenameTimetableCommand::new(timetable_id, "holiday");
         rename
             .redo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.timetables[&timetable_id].name, "holiday");
+        assert_eq!(root.railway.timetables[&timetable_id].name, "holiday");
         rename
             .undo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.timetables[&timetable_id].name, "weekday");
+        assert_eq!(root.railway.timetables[&timetable_id].name, "weekday");
 
         let mut order = ChangeTrainOrderCommand::new(timetable_id, segment_id, false, 0, 1);
         order
             .redo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
         assert_eq!(
-            root.timetables[&timetable_id].segment_train_orders[&segment_id]
+            root.railway.timetables[&timetable_id].segment_train_orders[&segment_id]
                 .prograde
                 .order,
             vec![second, first]
@@ -257,7 +257,7 @@ mod tests {
             .undo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
         assert_eq!(
-            root.timetables[&timetable_id].segment_train_orders[&segment_id]
+            root.railway.timetables[&timetable_id].segment_train_orders[&segment_id]
                 .prograde
                 .order,
             vec![first, second]
@@ -272,7 +272,7 @@ mod tests {
 
     #[test]
     fn timetable_commands_handle_missing_entities() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let invalid_timetable = TimetableId::new(WeaverailId::new(99));
         let segment_id = LineSegmentId::new(WeaverailId::new(100));
 

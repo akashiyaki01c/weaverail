@@ -19,7 +19,7 @@ Weaverail のモデル層は、構造体の生成・状態遷移・参照整合�
 
 ### 2. CRUD テスト
 
-`DiagramRoot` に対する追加・取得・削除操作をテストする。
+`WeaverailProject` とその `railway: RailwayData` に対する追加・取得・削除操作をテストする。
 
 - `add_*` が `DuplicateKey` を返すか
 - `delete_*` が `ObjectNotFound` を返すか
@@ -64,7 +64,7 @@ Weaverail のモデル層は、構造体の生成・状態遷移・参照整合�
 
 - 1 モジュールごとに最小限の正常系と異常系のセットを持つ
 - `#[cfg(test)] mod tests` でファイル内に閉じた構成にする
-- `DiagramRoot::default()` を使って独立したルートを作成する
+- `WeaverailProject::default()` を使って独立したプロジェクトを作成する
 - `WeaverailId::new(n)` で ID を明示的に生成し、テストの再現性を保つ
 - 失敗しやすい境界条件を優先して書く
 
@@ -88,7 +88,11 @@ Weaverail のモデル層は、構造体の生成・状態遷移・参照整合�
 - `line_segment`
 - `track`
 - `train_type`
-- `diagram_view_settings`
+- `views` (`diagram_views`)
 - `segment_train_order`
+- `project` / `railway_data`
+
+統合テスト用のデータは `weaverail-testdata::project::get_test_data()` /
+`get_test_data_shortly()` が `WeaverailProject` として返す。
 
 これらは、モデルの基本動作と整合性の守り込みを目的とした unit test セットとして構成されている。

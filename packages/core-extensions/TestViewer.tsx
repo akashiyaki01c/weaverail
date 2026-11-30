@@ -11,9 +11,9 @@ export function TestViwer() {
 
   useEffect(() => {
     (async () => {
-      const root = await manager.api.data.getRoot();
-      console.log(root);
-      const timetableId = Object.keys(root.timetables)[0];
+      const project = await manager.api.data.getProject();
+      console.log(project);
+      const timetableId = Object.keys(project.railway.timetables)[0];
       setTimetableId(timetableId);
     })();
   }, []);

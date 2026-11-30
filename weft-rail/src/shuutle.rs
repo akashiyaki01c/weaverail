@@ -4,6 +4,7 @@ use weaverail_model::{
     error::ModelError,
     model::*,
     result_weft::{NodeType, WeftTempObj},
+    train_order::{SegmentOrderUpdate, TrainOrderPlan},
 };
 
 /// 始発駅時点における発車順序を求める。
@@ -11,7 +12,7 @@ use weaverail_model::{
 /// 指定時刻より後に発車するノードの先頭位置を返し、該当ノードがない
 /// 場合は `0` を返す。
 pub fn get_starting_order_index(
-    root: &DiagramRoot,
+    root: &WeaverailProject,
     obj: &WeftTempObj,
     times: &[Time],
     segment_id: LineSegmentId,
@@ -19,16 +20,16 @@ pub fn get_starting_order_index(
     departure_time: Time,
 ) -> Result<usize, ModelError> {
     let start_sta_id = if is_reversed {
-        root.segments
+        root.railway.segments
             .get(&segment_id)
             .ok_or(ModelError::ObjectNotFound)?
-            .end_station(root)?
+            .end_station(&root.railway)?
             .id
     } else {
-        root.segments
+        root.railway.segments
             .get(&segment_id)
             .ok_or(ModelError::ObjectNotFound)?
-            .start_station(root)?
+            .start_station(&root.railway)?
             .id
     };
     // 始発駅→次駅を走行する列車の発車時刻一覧
@@ -58,7 +59,7 @@ pub fn get_starting_order_index(
 /// 戻り値が`Some(usize)`の場合、順序が定まったことを、
 /// `None`の場合は順序が定まらず再計算が必要であることを表す。
 pub fn get_next_order_index(
-    root: &DiagramRoot,
+    root: &WeaverailProject,
     timetable_id: TimetableId,
     // 前区間の駅間ID
     before_segment_id: LineSegmentId,
@@ -72,7 +73,7 @@ pub fn get_next_order_index(
     before_segment_order: usize,
 ) -> Result<Option<usize>, ModelError> {
     let timetable = root
-        .timetables
+        .railway.timetables
         .get(&timetable_id)
         .ok_or(ModelError::ObjectNotFound)?;
     let before_orders = timetable
@@ -322,15 +323,15 @@ pub fn get_next_order_index(
 }
 
 fn get_train_segment(
-    root: &DiagramRoot,
+    root: &WeaverailProject,
     train: TrainId,
 ) -> Result<Vec<(usize, LineSegmentId, bool)>, ModelError> {
-    let train = root.trains.get(&train).ok_or(ModelError::ObjectNotFound)?;
+    let train = root.railway.trains.get(&train).ok_or(ModelError::ObjectNotFound)?;
     let mut result: Vec<(usize, LineSegmentId, bool)> = vec![];
 
     for segment in train.template_segments.iter().enumerate() {
         let segments = root
-            .template_trains
+            .railway.template_trains
             .get(&segment.1.template_train_id)
             .ok_or(ModelError::ObjectNotFound)?
             .get_filtered_segment(segment.1.start_station_id, segment.1.end_station_id)?;
@@ -342,77 +343,80 @@ fn get_train_segment(
     Ok(result)
 }
 
-/// 列車の発車順序を頭から求め、列車順序を挿入する関数
-/// 列車を時刻表の各区間の発車順序へ挿入する。
-///
-/// 列車が経路を持たない場合は [`ModelError::Empty`]、参照先がない場合は
-/// [`ModelError::ObjectNotFound`] を返す。
-pub fn insert_train_order(
-    root: &mut DiagramRoot,
-    // 対象時刻表ID
+/// 列車の発車順序を計算し、モデルへ適用すべき更新計画を返す。
+/// モデル自体は変更しない。
+pub fn plan_train_order(
+    project: &WeaverailProject,
     timetable_id: TimetableId,
-    // 対象列車ID
     target_train_id: TrainId,
-) -> Result<(), ModelError> {
-    // 元の列車
-    let original_target_train = root
-        .trains
+) -> Result<TrainOrderPlan, ModelError> {
+    // 計算中はコピーを使い、呼び出し元のモデルは変更しない。
+    let mut working = project.clone();
+
+    let original_target_train = working
+        .railway.trains
         .get(&target_train_id)
         .ok_or(ModelError::ObjectNotFound)?
         .clone();
-    let segments: Vec<_> = get_train_segment(root, target_train_id)?;
+    let segments: Vec<_> = get_train_segment(&working, target_train_id)?;
     if segments.is_empty() {
         return Err(ModelError::Empty);
     }
-    root.trains
+    working
+        .railway.trains
         .get_mut(&target_train_id)
         .ok_or(ModelError::ObjectNotFound)?
         .template_segments = vec![];
 
-    let mut nodes = crate::make_node_diff::make_node(root, timetable_id)?;
+    let mut nodes = crate::make_node_diff::make_node(&working, timetable_id)?;
     let mut node_array = crate::sort_diff::sort_node(&nodes)?;
     let mut times = crate::ripple_diff::ripple_node_diff(&nodes, &node_array);
 
-    // 前区間における順序
     let mut order: usize;
     let mut departure_time = original_target_train.start_departure_time;
+    let mut segment_orders = Vec::new();
 
     // 初回
     {
         let segment = segments.first().unwrap();
-        order =
-            get_starting_order_index(root, &nodes, &times, segment.1, segment.2, departure_time)?;
-        println!("1. 初回");
-        println!("順序: {:?}", order);
+        order = get_starting_order_index(
+            &working,
+            &nodes,
+            &times,
+            segment.1,
+            segment.2,
+            departure_time,
+        )?;
 
         let template_segment = original_target_train.template_segments.first().unwrap();
 
-        let line_segment = root
-            .segments
-            .get(&segment.1)
-            .ok_or(ModelError::ObjectNotFound)?;
-        let (start_station, end_station) = if segment.2 {
-            (line_segment.end_station, line_segment.start_station)
-        } else {
-            (line_segment.start_station, line_segment.end_station)
+        let (line_segment_id, start_station, end_station) = {
+            let line_segment = working
+                .railway.segments
+                .get(&segment.1)
+                .ok_or(ModelError::ObjectNotFound)?;
+            if segment.2 {
+                (
+                    line_segment.id,
+                    line_segment.end_station,
+                    line_segment.start_station,
+                )
+            } else {
+                (
+                    line_segment.id,
+                    line_segment.start_station,
+                    line_segment.end_station,
+                )
+            }
         };
+        segment_orders.push(SegmentOrderUpdate {
+            segment_id: line_segment_id,
+            is_reversed: segment.2,
+            order,
+        });
 
-        let timetable = root
-            .timetables
-            .get_mut(&timetable_id)
-            .ok_or(ModelError::ObjectNotFound)?;
-        let orders = timetable
-            .segment_train_orders
-            .get_mut(&line_segment.id)
-            .ok_or(ModelError::ObjectNotFound)?;
-        let orders = if segment.2 {
-            &mut orders.retrograde
-        } else {
-            &mut orders.prograde
-        };
-        orders.order.insert(order, target_train_id);
-
-        root.trains
+        working
+            .railway.trains
             .get_mut(&target_train_id)
             .ok_or(ModelError::ObjectNotFound)?
             .template_segments
@@ -428,7 +432,7 @@ pub fn insert_train_order(
 
     for (template_idx, segment, is_reversed) in &segments[1..] {
         let current_order = get_next_order_index(
-            root,
+            &working,
             timetable_id,
             before_segment_id,
             before_segment_reversed,
@@ -437,27 +441,24 @@ pub fn insert_train_order(
             order,
         )?;
 
-        // 自区間の順序を同定する
         if let Some(current_order) = current_order {
-            println!("1. 前区間より順序が同定された");
             order = current_order;
-            println!("順序: {:?}", order);
         } else {
-            println!("1. 前区間より順序が同定できなかった");
-            nodes = crate::make_node_diff::make_node(root, timetable_id)?;
+            nodes = crate::make_node_diff::make_node(&working, timetable_id)?;
             node_array = crate::sort_diff::sort_node(&nodes)?;
             times = crate::ripple_diff::ripple_node_diff(&nodes, &node_array);
 
             let before_arrival_station = if before_segment_reversed {
-                root.get_segment(before_segment_id)
+                working
+                    .railway.get_segment(before_segment_id)
                     .ok_or(ModelError::ObjectNotFound)?
                     .start_station
             } else {
-                root.get_segment(before_segment_id)
+                working
+                    .railway.get_segment(before_segment_id)
                     .ok_or(ModelError::ObjectNotFound)?
                     .end_station
             };
-            // 前区間の到着時刻
             let before_arrival_time = times[nodes
                 .nodes
                 .iter()
@@ -472,122 +473,110 @@ pub fn insert_train_order(
             departure_time = before_arrival_time + Time::new(0, 0, 30);
 
             order = get_starting_order_index(
-                root,
+                &working,
                 &nodes,
                 &times,
                 *segment,
                 *is_reversed,
                 departure_time,
             )?;
-            println!("順序: {:?}", order);
         }
 
-        let timetable = root
-            .timetables
-            .get_mut(&timetable_id)
-            .ok_or(ModelError::ObjectNotFound)?;
-        let orders = timetable
-            .segment_train_orders
-            .get_mut(segment)
-            .ok_or(ModelError::ObjectNotFound)?;
-        let orders = if *is_reversed {
-            &mut orders.retrograde
-        } else {
-            &mut orders.prograde
-        };
-        orders.order.insert(order, target_train_id);
+        segment_orders.push(SegmentOrderUpdate {
+            segment_id: *segment,
+            is_reversed: *is_reversed,
+            order,
+        });
 
         // 自区間の情報を列車に挿入
-        let train = root
-            .trains
-            .get_mut(&target_train_id)
-            .ok_or(ModelError::ObjectNotFound)?;
-        if *template_idx != train.template_segments.len() - 1 {
-            // 新規TemplateSegmentを挿入
-            let line_segment = root
-                .segments
+        let template_train_id = original_target_train
+            .template_segments
+            .get(*template_idx)
+            .ok_or(ModelError::ObjectNotFound)?
+            .template_train_id;
+        let (start_station, end_station) = {
+            let line_segment = working
+                .railway.segments
                 .get(segment)
                 .ok_or(ModelError::ObjectNotFound)?;
-
-            let (start_station, end_station) = if *is_reversed {
+            if *is_reversed {
                 (line_segment.end_station, line_segment.start_station)
             } else {
                 (line_segment.start_station, line_segment.end_station)
-            };
-
+            }
+        };
+        let train = working
+            .railway.trains
+            .get_mut(&target_train_id)
+            .ok_or(ModelError::ObjectNotFound)?;
+        if *template_idx != train.template_segments.len() - 1 {
             train.template_segments.push(TemplateSegment {
-                template_train_id: original_target_train
-                    .template_segments
-                    .get(*template_idx)
-                    .ok_or(ModelError::ObjectNotFound)?
-                    .template_train_id,
+                template_train_id,
                 start_station_id: start_station,
                 end_station_id: end_station,
             });
         } else {
-            // 既存TemplateSegmentに挿入
             let before_template_segment = train
                 .template_segments
                 .last_mut()
                 .ok_or(ModelError::Error)?;
-            let end_station_id = if *is_reversed {
-                root.segments
-                    .get(segment)
-                    .ok_or(ModelError::ObjectNotFound)?
-                    .start_station
-            } else {
-                root.segments
-                    .get(segment)
-                    .ok_or(ModelError::ObjectNotFound)?
-                    .end_station
-            };
-            before_template_segment.end_station_id = end_station_id;
+            before_template_segment.end_station_id = end_station;
         }
 
         before_segment_id = *segment;
         before_segment_reversed = *is_reversed;
     }
 
-    Ok(())
+    let template_segments = working
+        .railway.trains
+        .get(&target_train_id)
+        .ok_or(ModelError::ObjectNotFound)?
+        .template_segments
+        .clone();
+
+    Ok(TrainOrderPlan {
+        timetable_id,
+        target_train_id,
+        segment_orders,
+        template_segments,
+    })
 }
 
 #[test]
 fn test() {
     use weaverail_model::model::train::Train;
-    use weaverail_testdata::diagram_root::get_test_data_shortly;
+    use weaverail_testdata::project::get_test_data_shortly;
 
     let mut test_data = get_test_data_shortly();
     let timetable_id = test_data
-        .root
-        .timetables
+        .railway.timetables
         .values()
         .find(|_| true)
         .unwrap()
         .id;
 
-    let mut add_train = Train::new(TrainId(test_data.root.id_issuer.next()), timetable_id);
+    let mut add_train = Train::new(TrainId(test_data.id_issuer.next()), timetable_id);
     add_train.template_segments = vec![TemplateSegment {
         template_train_id: test_data
-            .root
-            .find_template_train_by_name("神姫線下り-普通")
+            .railway.find_template_train_by_name("神姫線下り-普通")
             .unwrap()
             .id,
-        start_station_id: test_data.root.find_station_by_name("湊川").unwrap().id,
-        end_station_id: test_data.root.find_station_by_name("姫路").unwrap().id,
+        start_station_id: test_data.railway.find_station_by_name("湊川").unwrap().id,
+        end_station_id: test_data.railway.find_station_by_name("姫路").unwrap().id,
     }];
     add_train.start_departure_time = Time::new(11, 0, 0);
     test_data
-        .root
-        .trains
+        .railway.trains
         .insert(add_train.id, add_train.clone());
 
-    let _ = insert_train_order(&mut test_data.root, timetable_id, add_train.id);
+    let plan = plan_train_order(&test_data, timetable_id, add_train.id).unwrap();
+    assert!(!plan.segment_orders.is_empty());
 
-    let nodes = crate::make_node_diff::make_node(&test_data.root, timetable_id).unwrap();
+    let nodes = crate::make_node_diff::make_node(&test_data, timetable_id).unwrap();
     let node_array = crate::sort_diff::sort_node(&nodes).unwrap();
     let times: Vec<Time> = crate::ripple_diff::ripple_node_diff(&nodes, &node_array);
     let result = crate::time_result_diff::get_time_result_diff(
-        &test_data.root,
+        &test_data,
         timetable_id,
         &nodes,
         &times,

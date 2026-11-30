@@ -1,0 +1,80 @@
+//! RailwayData を異なる観点から表示・編集するためのビュー定義。
+
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    error::ModelError,
+    identity::{ObjectId, ObjectReference},
+    model::{DiagramViewSegment, DiagramViewSettings, DiagramViewSettingsId},
+    railway_data::RailwayData,
+};
+
+/// ビュー定義の集合。RailwayData の実体は所有しない。
+#[derive(
+    weaverail_object::RnaObjectable,
+    ts_rs::TS,
+    Clone,
+    PartialEq,
+    Debug,
+    Default,
+    Serialize,
+    Deserialize,
+)]
+pub struct Views {
+    /// ダイヤグラムビューの集合
+    pub diagram_views: IndexMap<DiagramViewSettingsId, DiagramViewSettings>,
+    // 将来: station_timetable_views, train_timetable_views, running_curve_views
+}
+
+impl Views {
+    /// ビュー定義の不変条件を検証する。
+    pub fn validate(&self, railway: &RailwayData) -> Result<(), ModelError> {
+        for id in self.diagram_views.keys() {
+            self.validate_diagram_view_settings(railway, *id)?;
+        }
+        Ok(())
+    }
+
+    /// 指定されたダイヤグラムビューが参照する駅間が存在するかを検証する。
+    pub fn validate_diagram_view_settings(
+        &self,
+        railway: &RailwayData,
+        view_id: DiagramViewSettingsId,
+    ) -> Result<(), ModelError> {
+        let view = self
+            .diagram_views
+            .get(&view_id)
+            .ok_or(ModelError::ObjectNotFound)?;
+        for segment in &view.segments {
+            if let DiagramViewSegment::StationBetween { segment } = segment {
+                railway
+                    .segments
+                    .get(&segment.segment_id)
+                    .ok_or(ModelError::ObjectNotFound)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// ビューが参照しているオブジェクトを列挙する。
+    pub fn references_to(&self, target: ObjectId) -> Vec<ObjectReference> {
+        let mut found = Vec::new();
+        for (id, view) in &self.diagram_views {
+            let source = ObjectId::from(*id);
+            for segment in &view.segments {
+                if let DiagramViewSegment::StationBetween { segment } = segment {
+                    let target_object = ObjectId::from(segment.segment_id);
+                    if target_object == target {
+                        found.push(ObjectReference::new(
+                            source,
+                            target_object,
+                            "segments.segment_id",
+                        ));
+                    }
+                }
+            }
+        }
+        found
+    }
+}

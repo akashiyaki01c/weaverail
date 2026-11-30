@@ -1,6 +1,6 @@
 //! `weaverail-model` のデータを扱うためのドメイン操作層。
 //!
-//! このクレートは「モデルそのもの」ではなく、`DiagramRoot` を入力にして
+//! このクレートは「モデルそのもの」ではなく、`WeaverailProject` を入力にして
 //! 追加・削除・検証・検索を行う操作を集約する役割を持つ。
 //! すべての公開 API は、状態を持つルートを受け取り、結果を返す
 //! ことを前提としているため、数学的な純粋関数というよりも
@@ -52,11 +52,11 @@ mod tests {
         manager.execute(Box::new(crate::command::station::AddStationCommand::new(
             station.clone(),
         )));
-        assert_eq!(manager.root.stations.len(), 1);
+        assert_eq!(manager.project.railway.stations.len(), 1);
 
         let result = manager.undo();
         assert!(result.is_some());
         assert!(result.unwrap().is_ok());
-        assert!(manager.root.stations.is_empty());
+        assert!(manager.project.railway.stations.is_empty());
     }
 }

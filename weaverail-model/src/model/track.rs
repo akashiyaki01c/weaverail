@@ -6,7 +6,7 @@ use crate::path::Heddle;
 use crate::{
     error::ModelError,
     model::{
-        DiagramRoot, ExtensionProperty, PropertiableObject,
+        RailwayData, ExtensionProperty, PropertiableObject,
         station::{Station, StationId},
     },
     weaverail_id,
@@ -14,7 +14,7 @@ use crate::{
 use indexmap::map::Entry;
 use serde::{Deserialize, Serialize};
 
-weaverail_id!(TrackId, "TRC_");
+weaverail_id!(TrackId, "TRC_", Track);
 
 /// Weaverail上の駅に存在している1つの列車番線を表す構造体
 #[derive(
@@ -49,13 +49,13 @@ impl Track {
 
     /// 所属駅を取得する関数
     /// 計算量は `O(1)`
-    pub fn station<'a>(&self, root: &'a DiagramRoot) -> Result<&'a Station, ModelError> {
+    pub fn station<'a>(&self, root: &'a RailwayData) -> Result<&'a Station, ModelError> {
         root.stations
             .get(&self.station_id)
             .ok_or(ModelError::ObjectNotFound)
     }
 }
-impl DiagramRoot {
+impl RailwayData {
     /// 列車番線を追加する関数
     /// 計算オーダは `O(1)`
     /// 既に同一IDの番線が存在している場合はエラーを返す
@@ -141,7 +141,7 @@ mod tests {
 
     #[test]
     fn test_add_and_delete_track() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let station_id = StationId::new(WeaverailId::new(1));
         let track_id = TrackId::new(WeaverailId::new(2));
 
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn test_duplicate_track_id_error() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let station_id = StationId::new(WeaverailId::new(1));
         let track_id = TrackId::new(WeaverailId::new(2));
 
@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn test_delete_nonexistent_track() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let track_id = TrackId::new(WeaverailId::new(2));
 
         let result = root.delete_track(track_id);
@@ -185,7 +185,7 @@ mod tests {
         let station_id = StationId::new(WeaverailId::new(1));
         let track_id = TrackId::new(WeaverailId::new(2));
         let track = Track::new(track_id, station_id, "1番線");
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         root.add_station(Station::new(station_id, "梅田")).unwrap();
 
         let station = track.station(&root);
@@ -195,7 +195,7 @@ mod tests {
 
     #[test]
     fn test_validate_track() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let station_id = StationId::new(WeaverailId::new(1));
         let track_id = TrackId::new(WeaverailId::new(2));
 
@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn test_delete_track_referenced_by_template_train_is_rejected() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let station_id = StationId::new(WeaverailId::new(1));
         let track_id = TrackId::new(WeaverailId::new(2));
         let train_type_id = TrainTypeId::new(WeaverailId::new(3));
@@ -261,7 +261,7 @@ mod tests {
 
     #[test]
     fn test_multiple_tracks() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let station_id = StationId::new(WeaverailId::new(1));
         root.add_station(Station::new(station_id, "梅田")).unwrap();
 

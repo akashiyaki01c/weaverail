@@ -40,9 +40,9 @@ Weaverailのスクリプティング機能は、ユーザがTypeScriptでプロ�
 - フロントエンドのTypeScriptコンパイラでTypeScriptをJavaScriptへトランスパイルする。
 - トランスパイル時はモジュール、トップレベル`await`、禁止されたグローバルを拒否する。
 - ランタイムはモジュールローダーを登録せず、外部モジュールを解決しない。
-- QuickJSの標準組込み以外に、`weaverail.project`名前空間と標準出力用関数のみを公開する。
+- QuickJSの標準組込み以外に、`weaverail.project.railway`名前空間と標準出力用関数のみを公開する。
 - ホストへのブリッジはRust関数として実装し、駅・番線の参照・変更を受け付ける。
-- 実行中の変更は必ず`DiagramRoot`クローンへ記録し、検証成功時のみ`CommandManager`へコミットする。
+- 実行中の変更は必ず`WeaverailProject`クローンへ記録し、検証成功時のみ`CommandManager`へコミットする。
 - コミットは`ScriptCommand`として一件のUndo/Redo操作にする。
 
 ## 4. スクリプト実行ライフサイクル
@@ -71,7 +71,7 @@ Weaverailのスクリプティング機能は、ユーザがTypeScriptでプロ�
 
 スクリプト実行は以下の原子的な操作とする。
 
-- 開始時点の`DiagramRoot`を基準状態として保持する。
+- 開始時点の`WeaverailProject`を基準状態として保持する。
 - スクリプトが実行する変更は順序付きの操作ログへ記録する。
 - 実行完了後に対象オブジェクトの存在、重複、外部参照、値の範囲を検証する。
 - 検証成功時に変更をコミットし、バージョンを一度更新する。
@@ -82,35 +82,39 @@ Weaverailのスクリプティング機能は、ユーザがTypeScriptでプロ�
 
 ## 6. スクリプトAPI案
 
-第1フェーズの公開名前空間を`weaverail.project`とする。
+第1フェーズの公開名前空間を`weaverail.project.railway`とする。
+`weaverail.project` はプロジェクト全体の名前空間であり、スクリプトから直接編集できる
+ドメインデータはその下の `railway` に配置する。
 
 ```ts
 declare namespace weaverail {
   namespace project {
-    namespace stations {
-      function list(): readonly Station[];
-      function get(id: StationId): Station | undefined;
-      function create(input: CreateStationInput): Station;
-      function update(id: StationId, input: UpdateStationInput): Station;
-      function remove(id: StationId): void;
-    }
+    namespace railway {
+      namespace stations {
+        function list(): readonly Station[];
+        function get(id: StationId): Station | undefined;
+        function create(input: CreateStationInput): Station;
+        function update(id: StationId, input: UpdateStationInput): Station;
+        function remove(id: StationId): void;
+      }
 
-    namespace tracks {
-      function list(stationId?: StationId): readonly Track[];
-      function get(id: TrackId): Track | undefined;
-      function create(input: CreateTrackInput): Track;
-      function update(id: TrackId, input: UpdateTrackInput): Track;
-      function remove(id: TrackId): void;
-    }
+      namespace tracks {
+        function list(stationId?: StationId): readonly Track[];
+        function get(id: TrackId): Track | undefined;
+        function create(input: CreateTrackInput): Track;
+        function update(id: TrackId, input: UpdateTrackInput): Track;
+        function remove(id: TrackId): void;
+      }
 
-    namespace lines {
-      function list(): readonly Line[];
-      function get(id: LineId): Line | undefined;
-    }
+      namespace lines {
+        function list(): readonly Line[];
+        function get(id: LineId): Line | undefined;
+      }
 
-    namespace segments {
-      function list(lineId?: LineId): readonly LineSegment[];
-      function get(id: LineSegmentId): LineSegment | undefined;
+      namespace segments {
+        function list(lineId?: LineId): readonly LineSegment[];
+        function get(id: LineSegmentId): LineSegment | undefined;
+      }
     }
   }
 }

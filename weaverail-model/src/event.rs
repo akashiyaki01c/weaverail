@@ -81,4 +81,7 @@ pub enum EmitEventType {
     /// 列車が削除された
     #[strum(serialize = "train::deleted")]
     TrainDeleted,
+    /// 列車の発車順序が変更された
+    #[strum(serialize = "train::order_changed")]
+    TrainOrderChanged,
 }

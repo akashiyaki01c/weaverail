@@ -1,1 +1,1 @@
-pub mod diagram_root;
+pub mod project;
