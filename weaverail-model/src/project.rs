@@ -1,4 +1,4 @@
-//! プロジェクト全体を管理する最上位の単位。
+//! プロジェクト全体を管理する最上位の単位
 
 use serde::{Deserialize, Serialize};
 
@@ -13,7 +13,10 @@ use crate::{
     views::Views,
 };
 
-/// Weaverail プロジェクト全体を表す唯一の正規データ構造。
+/// Weaverail プロジェクト全体を表す正規データ構造
+///
+/// 鉄道データ、ビュー、ID 発行状態、メタデータ、拡張プロパティを 1 つにまとめる
+/// 永続化やコマンド適用の基準となるルートオブジェクトとして扱う
 #[derive(
     weaverail_object::RnaObjectable,
     ts_rs::TS,
@@ -40,14 +43,19 @@ pub struct WeaverailProject {
 }
 
 impl WeaverailProject {
-    /// プロジェクト全体の不変条件を検証する。
+    /// プロジェクト全体の不変条件を検証する
+    ///
+    /// `railway` と `views` の検証を順に実行する
+    /// 不整合があれば最初に見つかった [`ModelError`] を返す
     pub fn validate(&self) -> Result<(), ModelError> {
         self.railway.validate()?;
         self.views.validate(&self.railway)?;
         Ok(())
     }
 
-    /// ダイヤグラムビューの検証を RailwayData と合わせて行う。
+    /// 指定したダイヤグラムビューの整合性を検証する
+    ///
+    /// ビュー定義と `RailwayData` の参照関係を確認する
     pub fn validate_diagram_view_settings(
         &self,
         id: DiagramViewSettingsId,
@@ -55,7 +63,9 @@ impl WeaverailProject {
         self.views.validate_diagram_view_settings(&self.railway, id)
     }
 
-    /// 指定されたオブジェクトを参照している参照を列挙する。
+    /// 指定オブジェクトを参照している箇所を列挙する
+    ///
+    /// `railway` と `views` の参照をまとめて返す
     pub fn references_to(
         &self,
         target: crate::identity::ObjectId,
@@ -65,7 +75,7 @@ impl WeaverailProject {
         found
     }
 
-    /// 指定されたオブジェクトが参照されているかを確認する。
+    /// 指定オブジェクトがどこかから参照されているかを返す
     pub fn is_referenced(&self, target: crate::identity::ObjectId) -> bool {
         !self.references_to(target).is_empty()
     }

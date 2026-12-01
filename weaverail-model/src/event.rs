@@ -1,4 +1,7 @@
-/// Rust側からTypeScript側へ渡す際のイベントの種類定義
+/// Rust 側からフロントエンドへ通知するイベント種別
+///
+/// 各 variant の文字列表現は [`strum::Display`] と [`strum::EnumString`] により定義される
+/// Tauri のイベント名としてそのまま使う
 #[derive(
     Debug,
     PartialEq,

@@ -13,13 +13,13 @@ pub mod train_type;
 pub mod script;
 pub mod train_order;
 
-/// フロントエンド側へのイベント通知を行う構造体
+/// フロントエンドなど外部へイベントを通知する
 pub trait EventEmitter: Send + Sync {
-    /// フロントエンド側にイベント通知を行なう
+    /// イベント種別と payload を通知する
     fn emit(&self, event: EmitEventType, payload: &str);
 }
 
-/// フロントエンド側へのイベント通知を行わない空モジュール
+/// イベント通知を行わない `EventEmitter` 実装
 pub struct EmptyEventEmitter;
 impl EventEmitter for EmptyEventEmitter {
     fn emit(&self, _event: EmitEventType, _payload: &str) {
@@ -27,16 +27,18 @@ impl EventEmitter for EmptyEventEmitter {
     }
 }
 
-/// モデルに対する「操作」を表すトレイト
+/// `WeaverailProject` に対する取り消し可能な操作
 pub trait Command: Send + Sync {
-    /// やり直す動作
+    /// 操作を適用する
+    ///
+    /// `execute` や Redo 時に呼ばれる
     fn redo(
         &mut self,
         obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError>;
 
-    /// 元に戻す動作
+    /// 操作を取り消す
     fn undo(
         &mut self,
         obj: &mut WeaverailProject,
@@ -44,25 +46,31 @@ pub trait Command: Send + Sync {
     ) -> Result<(), CommandError>;
 }
 
-/// コマンドのエラー一覧
+/// コマンド実行時のエラー
 #[derive(
     Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize, thiserror::Error, strum::Display,
 )]
 pub enum CommandError {
-    /// モデルのエラー
+    /// モデル層で発生したエラー
     #[error(transparent)]
     ModelError(#[from] ModelError),
     /// 対象オブジェクトが見つからない
+    #[error("target object is not found.")]
     TargetObjectNotFound,
     /// オブジェクトのキーが重複している
+    #[error("key is duplicated.")]
     DuplicateKey,
-    /// 外部参照されている
+    /// 対象オブジェクトが外部から参照されている
+    #[error("external referenced.")]
     ExternalReference,
     /// 範囲外の要素を参照した
+    #[error("index out of bounds.")]
     IndexOutOfBounds,
-    /// 整合性がない
+    /// データの整合性が取れていない
+    #[error("data is inconsistent.")]
     Inconsistent,
-    /// データをロックできなかった
+    /// Mutex のロック取得に失敗した
+    #[error("failed to lock mutex.")]
     MutexLockError,
 }
 

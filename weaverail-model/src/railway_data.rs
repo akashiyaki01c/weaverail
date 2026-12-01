@@ -13,8 +13,10 @@ use crate::{
     },
 };
 
-/// 鉄道・運行に関するドメインデータ。
-/// 表示設定や GUI の状態には依存しない。
+/// 鉄道・運行に関するドメインデータ
+///
+/// 駅、路線、列車などの実体を保持する
+/// 表示設定や GUI の状態は [`crate::views::Views`] 側で扱う
 #[derive(
     weaverail_object::RnaObjectable,
     ts_rs::TS,
