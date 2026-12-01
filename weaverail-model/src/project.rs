@@ -8,8 +8,9 @@ use crate::{
     identity::ObjectReference,
     metadata::ProjectMetadata,
     model::{DiagramViewSettingsId, ExtensionProperty},
-    primitives::propatiable::PropertiableObject,
+    primitives::{propatiable::PropertiableObject, total_sizable::TotalSizable},
     railway_data::RailwayData,
+    stats::ProjectStats,
     views::Views,
 };
 
@@ -78,6 +79,26 @@ impl WeaverailProject {
     /// 指定オブジェクトがどこかから参照されているかを返す
     pub fn is_referenced(&self, target: crate::identity::ObjectId) -> bool {
         !self.references_to(target).is_empty()
+    }
+
+    /// プロジェクト規模とメモリ概算を返す
+    pub fn stats(&self) -> ProjectStats {
+        let stack_memory_bytes = self.get_stack_memory_size();
+        let heap_memory_bytes = self.get_heap_memory_size();
+        ProjectStats {
+            station_count: self.railway.stations.len(),
+            track_count: self.railway.tracks.len(),
+            segment_count: self.railway.segments.len(),
+            line_count: self.railway.lines.len(),
+            train_type_count: self.railway.train_types.len(),
+            template_train_count: self.railway.template_trains.len(),
+            timetable_count: self.railway.timetables.len(),
+            train_count: self.railway.trains.len(),
+            diagram_view_count: self.views.diagram_views.len(),
+            stack_memory_bytes,
+            heap_memory_bytes,
+            total_memory_bytes: stack_memory_bytes + heap_memory_bytes,
+        }
     }
 }
 

@@ -70,17 +70,11 @@ impl RailwayData {
     }
 
     /// 番線を削除する関数
-    /// 計算オーダは `O(track.len)`
+    /// 計算オーダは `O(references scan)`
     /// 指定IDの番線が存在しない場合はエラーを返す
-    /// テンプレート列車から参照されている場合はエラーを返す
+    /// 他オブジェクトから参照されている場合はエラーを返す
     pub fn delete_track(&mut self, track_id: TrackId) -> Result<Track, ModelError> {
-        if self
-            .template_trains
-            .values()
-            .any(|train| train.contains_track(track_id))
-        {
-            return Err(ModelError::ExternalReferenced);
-        }
+        self.ensure_not_referenced(crate::identity::ObjectId::from(track_id))?;
         self.tracks
             .shift_remove(&track_id)
             .ok_or(ModelError::ObjectNotFound)

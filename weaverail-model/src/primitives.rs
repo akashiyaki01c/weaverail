@@ -35,6 +35,7 @@ pub mod propatiable;
 pub mod total_sizable;
 
 pub use heddle::Heddle;
+pub use propatiable::PropertyKey;
 
 use serde::{Deserialize, Serialize};
 

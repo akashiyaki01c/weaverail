@@ -53,6 +53,7 @@ pub use crate::rna::{RnaError, RnaObject};
 pub struct ExtensionProperty(IndexMap<String, Heddle>);
 
 impl ExtensionProperty {
+    /// 空の拡張プロパティ集合を作成する
     pub fn new() -> Self {
         Self(IndexMap::new())
     }
@@ -70,6 +71,28 @@ impl ExtensionProperty {
     /// 値を削除する
     pub fn remove(&mut self, id: &str) -> Option<Heddle> {
         self.0.shift_remove(id)
+    }
+
+    /// `PropertyKey` で値を取得する
+    pub fn get_by_key(&self, key: &crate::primitives::propatiable::PropertyKey) -> Option<&Heddle> {
+        self.get(&key.to_string())
+    }
+
+    /// `PropertyKey` で値を設定する
+    pub fn set_by_key(
+        &mut self,
+        key: &crate::primitives::propatiable::PropertyKey,
+        value: Heddle,
+    ) -> Option<Heddle> {
+        self.set(&key.to_string(), value)
+    }
+
+    /// `PropertyKey` で値を削除する
+    pub fn remove_by_key(
+        &mut self,
+        key: &crate::primitives::propatiable::PropertyKey,
+    ) -> Option<Heddle> {
+        self.remove(&key.to_string())
     }
 }
 

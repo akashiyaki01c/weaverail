@@ -13,6 +13,7 @@
 //! - [`identity`]: オブジェクト ID と参照
 //! - [`error`]: モデル操作のエラー
 //! - [`result_weft`], [`result_warp`], [`result_svg`]: 計算結果型
+//! - [`stats`]: プロジェクト規模の集計
 //!
 //! # 直列化
 //!
@@ -35,5 +36,6 @@ pub mod result_svg;
 pub mod result_warp;
 pub mod result_weft;
 pub mod rna;
+pub mod stats;
 pub mod train_order;
 pub mod views;

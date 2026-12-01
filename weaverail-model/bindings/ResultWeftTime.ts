@@ -5,4 +5,39 @@ import type { Time } from "./Time";
 import type { TrainId } from "./TrainId";
 import type { WeftStopType } from "./WeftStopType";
 
-export type ResultWeftTime = { train_id: TrainId, before_segment_id: LineSegmentId | null, next_segment_id: LineSegmentId | null, station_id: StationId, arrival_time: Time | null, departure_time: Time | null, stop_type: WeftStopType, };
+/**
+ * 1 駅における列車時刻の計算結果
+ */
+export type ResultWeftTime = { 
+/**
+ * 対象の列車 ID
+ */
+train_id: TrainId, 
+/**
+ * この駅に到着する直前の駅間 ID
+ * 始発側では `None`
+ */
+before_segment_id: LineSegmentId | null, 
+/**
+ * この駅を出発した直後の駅間 ID
+ * 終着側では `None`
+ */
+next_segment_id: LineSegmentId | null, 
+/**
+ * 対象の駅 ID
+ */
+station_id: StationId, 
+/**
+ * 到着時刻
+ * 始発駅などで存在しない場合は `None`
+ */
+arrival_time: Time | null, 
+/**
+ * 出発時刻
+ * 終着駅などで存在しない場合は `None`
+ */
+departure_time: Time | null, 
+/**
+ * 停車種別
+ */
+stop_type: WeftStopType, };

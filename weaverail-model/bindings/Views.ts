@@ -3,7 +3,10 @@ import type { DiagramViewSettings } from "./DiagramViewSettings";
 import type { DiagramViewSettingsId } from "./DiagramViewSettingsId";
 
 /**
- * ビュー定義の集合。RailwayData の実体は所有しない。
+ * ビュー定義の集合
+ *
+ * `Views` は [`RailwayData`] の実体を所有しない
+ * ビューが参照する駅間などの実体は `RailwayData` 側にあり、検証時に整合性を確認する
  */
 export type Views = { 
 /**

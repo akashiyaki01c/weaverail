@@ -213,6 +213,14 @@ impl RailwayData {
     pub fn is_referenced(&self, target: ObjectId) -> bool {
         !self.references_to(target).is_empty()
     }
+
+    /// 指定オブジェクトが参照されている場合にエラーを返す
+    pub fn ensure_not_referenced(&self, target: ObjectId) -> Result<(), ModelError> {
+        if self.is_referenced(target) {
+            return Err(ModelError::ExternalReferenced);
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

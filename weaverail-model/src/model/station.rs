@@ -57,25 +57,11 @@ impl RailwayData {
     }
 
     /// 駅を削除する関数
-    /// 計算オーダは `O(segments.len + track.len)`
+    /// 計算オーダは `O(references scan)`
     /// 指定IDの駅が存在しない場合はエラーを返す
-    /// 駅間から参照されている場合はエラーを返す
-    /// 番線から参照されている場合はエラーを返す
+    /// 他オブジェクトから参照されている場合はエラーを返す
     pub fn delete_station(&mut self, station_id: StationId) -> Result<Station, ModelError> {
-        if self
-            .segments
-            .values()
-            .any(|segment| segment.contains_station(station_id))
-        {
-            return Err(ModelError::ExternalReferenced);
-        }
-        if self
-            .tracks
-            .values()
-            .any(|track| track.station_id == station_id)
-        {
-            return Err(ModelError::ExternalReferenced);
-        }
+        self.ensure_not_referenced(crate::identity::ObjectId::from(station_id))?;
         self.stations
             .shift_remove(&station_id)
             .ok_or(ModelError::ObjectNotFound)

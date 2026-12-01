@@ -222,20 +222,14 @@ impl RailwayData {
     }
 
     /// テンプレート列車を削除する関数
-    /// 計算オーダは `O(template_trains.len)`
+    /// 計算オーダは `O(references scan)`
     /// 指定IDのテンプレート列車が存在しない場合はエラーを返す
-    /// 列車から参照されている場合はエラーを返す
+    /// 他オブジェクトから参照されている場合はエラーを返す
     pub fn delete_template_train(
         &mut self,
         template_train_id: TemplateTrainId,
     ) -> Result<TemplateTrain, ModelError> {
-        if self
-            .trains
-            .values()
-            .any(|train| train.contain_template_train(template_train_id))
-        {
-            return Err(ModelError::ExternalReferenced);
-        }
+        self.ensure_not_referenced(crate::identity::ObjectId::from(template_train_id))?;
         self.template_trains
             .shift_remove(&template_train_id)
             .ok_or(ModelError::ObjectNotFound)
@@ -319,7 +313,7 @@ impl RailwayData {
     }
 
     /// テンプレート列車の末尾の駅間を削除する関数
-    /// 列車からの参照がある場合はエラーを返す
+    /// 列車がテンプレート列車の該当駅を参照している場合はエラーを返す
     pub fn pop_back_template_segment(
         &mut self,
         template_train_id: TemplateTrainId,
@@ -348,7 +342,7 @@ impl RailwayData {
     }
 
     /// テンプレート列車の先頭の駅間を削除する関数
-    /// 列車からの参照がある場合はエラーを返す
+    /// 列車がテンプレート列車の該当駅を参照している場合はエラーを返す
     pub fn pop_front_template_segment(
         &mut self,
         template_train_id: TemplateTrainId,

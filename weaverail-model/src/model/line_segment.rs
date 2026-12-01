@@ -80,26 +80,11 @@ impl RailwayData {
     }
 
     /// 駅間を削除する関数
-    /// 計算オーダは `O(segments.len + template_trains.len)`
-    /// 指定IDの駅が存在しない場合はエラーを返す
-    /// 路線から参照されている場合はエラーを返す
-    /// テンプレート列車から参照されている場合はエラーを返す
+    /// 計算オーダは `O(references scan)`
+    /// 指定IDの駅間が存在しない場合はエラーを返す
+    /// 他オブジェクトから参照されている場合はエラーを返す
     pub fn delete_segment(&mut self, segment_id: LineSegmentId) -> Result<LineSegment, ModelError> {
-        if self
-            .lines
-            .values()
-            .any(|line| line.segments.iter().any(|seg| seg.segment_id == segment_id))
-        {
-            return Err(ModelError::ExternalReferenced);
-        }
-        if self
-            .template_trains
-            .values()
-            .any(|train| train.contains_segment(segment_id))
-        {
-            return Err(ModelError::ExternalReferenced);
-        }
-
+        self.ensure_not_referenced(crate::identity::ObjectId::from(segment_id))?;
         self.segments
             .shift_remove(&segment_id)
             .ok_or(ModelError::ObjectNotFound)

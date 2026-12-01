@@ -57,21 +57,14 @@ impl RailwayData {
     }
 
     /// 列車種別を削除する関数
-    /// 計算オーダは `O(template_trains.len)`
+    /// 計算オーダは `O(references scan)`
     /// 指定IDの列車種別が存在しない場合はエラーを返す
-    /// テンプレート列車から讃匠されている場合はエラーを返す
+    /// 他オブジェクトから参照されている場合はエラーを返す
     pub fn delete_train_type(
         &mut self,
         train_type_id: TrainTypeId,
     ) -> Result<TrainType, ModelError> {
-        if self
-            .template_trains
-            .values()
-            .any(|train| train.train_type_id == train_type_id)
-        {
-            return Err(ModelError::ExternalReferenced);
-        }
-
+        self.ensure_not_referenced(crate::identity::ObjectId::from(train_type_id))?;
         self.train_types
             .shift_remove(&train_type_id)
             .ok_or(ModelError::ObjectNotFound)

@@ -48,7 +48,7 @@ pub trait Command: Send + Sync {
 
 /// コマンド実行時のエラー
 #[derive(
-    Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize, thiserror::Error, strum::Display,
+    Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize, thiserror::Error,
 )]
 pub enum CommandError {
     /// モデル層で発生したエラー

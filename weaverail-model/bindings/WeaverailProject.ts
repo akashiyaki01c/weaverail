@@ -6,7 +6,10 @@ import type { RailwayData } from "./RailwayData";
 import type { Views } from "./Views";
 
 /**
- * Weaverail プロジェクト全体を表す唯一の正規データ構造。
+ * Weaverail プロジェクト全体を表す正規データ構造
+ *
+ * 鉄道データ、ビュー、ID 発行状態、メタデータ、拡張プロパティを 1 つにまとめる
+ * 永続化やコマンド適用の基準となるルートオブジェクトとして扱う
  */
 export type WeaverailProject = { 
 /**
