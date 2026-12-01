@@ -20,7 +20,13 @@ pub fn delete_timetable(
 
 /// 時刻表に含まれる列車順序と駅間参照が整合しているか検証する。
 pub fn validate_timetable(root: &WeaverailProject, timetable_id: TimetableId) -> Result<(), ModelError> {
-    root.railway.validate_timetable(timetable_id)
+    let report = crate::validation::Validator::with_default_rules().validate(root);
+    let prefix = format!("railway.timetables[{timetable_id}]");
+    if report.errors().any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix))) {
+        return Err(ModelError::ObjectNotFound);
+    }
+    root.railway.timetables.get(&timetable_id).ok_or(ModelError::ObjectNotFound)?;
+    Ok(())
 }
 
 #[cfg(test)]

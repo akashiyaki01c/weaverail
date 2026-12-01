@@ -22,7 +22,13 @@ pub fn delete_segment(
 
 /// 駅間の参照先が整合しているか検証する。
 pub fn validate_segment(root: &WeaverailProject, segment_id: LineSegmentId) -> Result<(), ModelError> {
-    root.railway.validate_segment(segment_id)
+    let report = crate::validation::Validator::with_default_rules().validate(root);
+    let prefix = format!("railway.segments[{segment_id}]");
+    if report.errors().any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix))) {
+        return Err(ModelError::ObjectNotFound);
+    }
+    root.railway.segments.get(&segment_id).ok_or(ModelError::ObjectNotFound)?;
+    Ok(())
 }
 
 #[cfg(test)]

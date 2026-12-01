@@ -40,14 +40,20 @@ pub fn read_file(path: &Path) -> Result<WeaverailProject, WeaverailIoError> {
 
     let decompressed = zstd::decode_all(file)?;
     let project: WeaverailProject = ron::de::from_reader(decompressed.as_slice())?;
-    project.validate()?;
+    let report = weaverail_operation::validate_project(&project);
+    if !report.is_ok() {
+        project.validate()?;
+    }
 
     Ok(project)
 }
 
 /// WeaverailProject を `.wvr` に書き出す。
 pub fn write_file(path: &Path, project: &WeaverailProject) -> Result<(), WeaverailIoError> {
-    project.validate()?;
+    let report = weaverail_operation::validate_project(project);
+    if !report.is_ok() {
+        project.validate()?;
+    }
 
     let body = ron::ser::to_string(project)?;
     let compressed = zstd::encode_all(body.as_bytes(), 0)?;

@@ -111,14 +111,20 @@ pub fn read_file(path: &Path) -> Result<WeaverailProject, WeaverailIoError> {
     }
 
     project.views.diagram_views = read_ron(&path.join(paths.diagram_views_path))?;
-    project.validate()?;
+    let report = weaverail_operation::validate_project(&project);
+    if !report.is_ok() {
+        project.validate()?;
+    }
 
     Ok(project)
 }
 
 /// WeaverailProject をディレクトリ形式で書き出す。
 pub fn write_file(path: &PathBuf, project: &WeaverailProject) -> Result<(), WeaverailIoError> {
-    project.validate()?;
+    let report = weaverail_operation::validate_project(project);
+    if !report.is_ok() {
+        project.validate()?;
+    }
 
     let paths = PathSettings::default();
     let directory = ProjectDirectory {

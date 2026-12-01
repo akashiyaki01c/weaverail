@@ -30,7 +30,13 @@ pub fn get_train_segment(
 
 /// 列車の参照整合性を検証する。
 pub fn validate_train(root: &WeaverailProject, train_id: TrainId) -> Result<(), ModelError> {
-    root.railway.validate_train(train_id)
+    let report = crate::validation::Validator::with_default_rules().validate(root);
+    let prefix = format!("railway.trains[{train_id}]");
+    if report.errors().any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix))) {
+        return Err(ModelError::ObjectNotFound);
+    }
+    root.railway.trains.get(&train_id).ok_or(ModelError::ObjectNotFound)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -57,11 +63,20 @@ mod tests {
     fn operation_validate_train_matches_model_behavior() {
         let mut root = WeaverailProject::default();
         let timetable_id = TimetableId::new(WeaverailId::new(1));
+        root.railway
+            .add_timetable(weaverail_model::model::Timetable::new(timetable_id, "平日"))
+            .unwrap();
         let train_id = TrainId::new(WeaverailId::new(2));
-        let train = Train::new(train_id, timetable_id);
+        let mut train = Train::new(train_id, timetable_id);
+        train.name = "試運転".to_string();
         add_train(&mut root, train).unwrap();
 
-        assert!(validate_train(&root, train_id).is_ok());
+        let report = crate::validation::validate_project(&root);
+        assert!(
+            validate_train(&root, train_id).is_ok(),
+            "diagnostics: {:?}",
+            report.diagnostics
+        );
         assert!(validate_train(&root, TrainId::new(WeaverailId::new(99))).is_err());
     }
 
