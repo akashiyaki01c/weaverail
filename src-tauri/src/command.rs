@@ -16,7 +16,7 @@ use weaverail_operation::{
     app::AppState,
     command::{CommandError, EventEmitter},
 };
-use weft_rail::{make_node_diff, ripple_diff::ripple_node_diff, sort_diff};
+use weft_rail::{make_node, ripple::ripple_node, sort};
 
 pub mod data;
 pub mod line;
@@ -121,9 +121,9 @@ pub async fn get_svg(
         }
     }
 
-    let nodes = make_node_diff::make_node(root, timetable_id)?;
-    let node_array = sort_diff::sort_node(&nodes)?;
-    let times: Vec<Time> = ripple_node_diff(&nodes, &node_array);
+    let nodes = make_node::make_node(root, timetable_id)?;
+    let node_array = sort::sort_node(&nodes)?;
+    let times: Vec<Time> = ripple_node(&nodes, &node_array);
 
     let coords = warp_coords(root, view_settings_id)?;
     let result = warp_rail::get_svg(
