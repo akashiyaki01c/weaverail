@@ -19,6 +19,7 @@ weaverail_id!(TimetableId, "TBL_", Timetable);
 
 /// Weaverail上の1つの時刻表を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -108,6 +109,7 @@ impl PropertiableObject for Timetable {
 }
 
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,

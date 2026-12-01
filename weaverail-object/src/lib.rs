@@ -1,45 +1,139 @@
 extern crate proc_macro;
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{Data, DeriveInput, Fields, parse_macro_input};
+use syn::{Attribute, Data, DeriveInput, Fields, LitStr, parse_macro_input};
 
-#[proc_macro_derive(WeaverailDNA)]
-pub fn derive_weaverail_dna(item: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(item as DeriveInput);
+#[derive(Default)]
+struct DnaFieldAttr {
+    read_only: bool,
+    name: Option<String>,
+    type_name: Option<String>,
+    skip: bool,
+}
+
+fn parse_dna_attr(attrs: &[Attribute]) -> syn::Result<DnaFieldAttr> {
+    let mut out = DnaFieldAttr::default();
+    for attr in attrs {
+        if !attr.path().is_ident("dna") {
+            continue;
+        }
+        attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("read_only") {
+                out.read_only = true;
+                return Ok(());
+            }
+            if meta.path.is_ident("skip") {
+                out.skip = true;
+                return Ok(());
+            }
+            if meta.path.is_ident("name") {
+                let value: LitStr = meta.value()?.parse()?;
+                out.name = Some(value.value());
+                return Ok(());
+            }
+            if meta.path.is_ident("type_name") {
+                let value: LitStr = meta.value()?.parse()?;
+                out.type_name = Some(value.value());
+                return Ok(());
+            }
+            Err(meta.error("unsupported dna attribute"))
+        })?;
+    }
+    Ok(out)
+}
+
+fn type_name_string(ty: &syn::Type) -> String {
+    quote!(#ty).to_string().replace(' ', "")
+}
+
+fn derive_dna_impl(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
     let name = &input.ident;
-    let dna_impl = match &input.data {
-        Data::Struct(data) => {
-            match &data.fields {
-                // 名前付きフィールド { name: String, ... } の場合
-                Fields::Named(fields) => {
-                    let field_iter = fields.named.iter().map(|f| {
-                        let field_name = &f.ident; // フィールド名 (name, mileage等)
-                        let field_type = &f.ty;    // 型 (String, f64等)
+    let type_name = name.to_string();
+    let type_id = type_name.clone();
 
-                        // ここで各フィールドに対してやりたい処理を書く
-                        quote! {
-                            println!("DNA Field: {} (Type: {})", stringify!(#field_name), stringify!(#field_type));
-                        }
-                    });
-                    quote! { #(#field_iter)* }
+    let field_exprs: Vec<proc_macro2::TokenStream> = match &input.data {
+        Data::Struct(data) => match &data.fields {
+            Fields::Named(fields) => {
+                let mut exprs = Vec::new();
+                for f in &fields.named {
+                    let attr = parse_dna_attr(&f.attrs)?;
+                    if attr.skip {
+                        continue;
+                    }
+                    let field_ident = f.ident.as_ref().unwrap();
+                    let field_id = field_ident.to_string();
+                    let field_name = attr.name.unwrap_or_else(|| field_id.clone());
+                    let field_type = attr
+                        .type_name
+                        .unwrap_or_else(|| type_name_string(&f.ty));
+                    let read_only = attr.read_only;
+                    let mut expr = quote! {
+                        crate::dna::FieldDna::new(#field_id, #field_name, #field_type)
+                    };
+                    if read_only {
+                        expr = quote! { #expr.read_only() };
+                    }
+                    exprs.push(expr);
                 }
-                _ => quote! {}, // タプル型 struct(u32, u32) 等は一旦無視
+                exprs
             }
-        }
-        _ => panic!("WeaverailDNA can only be derived for structs"),
-    };
-    // 4. 最終的に出力するRustコードを組み立てる
-    let expanded = quote! {
-        impl #name {
-            pub fn print_dna_info() {
-                println!("--- DNA Information for {} ---", stringify!(#name));
-                #dna_impl
+            Fields::Unnamed(fields) => {
+                let mut exprs = Vec::new();
+                for (i, f) in fields.unnamed.iter().enumerate() {
+                    let attr = parse_dna_attr(&f.attrs)?;
+                    if attr.skip {
+                        continue;
+                    }
+                    let field_id = i.to_string();
+                    let field_name = attr.name.unwrap_or_else(|| field_id.clone());
+                    let field_type = attr
+                        .type_name
+                        .unwrap_or_else(|| type_name_string(&f.ty));
+                    let read_only = attr.read_only;
+                    let mut expr = quote! {
+                        crate::dna::FieldDna::new(#field_id, #field_name, #field_type)
+                    };
+                    if read_only {
+                        expr = quote! { #expr.read_only() };
+                    }
+                    exprs.push(expr);
+                }
+                exprs
             }
+            Fields::Unit => Vec::new(),
+        },
+        Data::Enum(_) => Vec::new(),
+        Data::Union(_) => {
+            return Err(syn::Error::new_spanned(
+                name,
+                "DnaObjectable cannot be derived for unions",
+            ));
         }
     };
 
-    // 5. TokenStreamに変換して返す
-    TokenStream::from(expanded)
+    Ok(quote! {
+        impl crate::dna::DnaObject for #name {
+            fn dna() -> &'static crate::dna::Dna {
+                const FIELDS: &[crate::dna::FieldDna] = &[#(#field_exprs),*];
+                const DNA: crate::dna::Dna = crate::dna::Dna::new(#type_id, #type_name, FIELDS);
+                &DNA
+            }
+        }
+    })
+}
+
+#[proc_macro_derive(DnaObjectable, attributes(dna))]
+pub fn derive_dna_objectable(item: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(item as DeriveInput);
+    match derive_dna_impl(input) {
+        Ok(ts) => TokenStream::from(ts),
+        Err(err) => err.to_compile_error().into(),
+    }
+}
+
+#[proc_macro_derive(WeaverailDNA, attributes(dna))]
+pub fn derive_weaverail_dna(item: TokenStream) -> TokenStream {
+    derive_dna_objectable(item)
 }
 
 #[proc_macro_derive(RnaObjectable)]

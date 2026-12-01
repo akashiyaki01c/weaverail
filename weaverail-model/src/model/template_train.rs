@@ -26,6 +26,7 @@ weaverail_id!(TemplateTrainId, "TTR_", TemplateTrain);
 
 /// Weaverail上の1つのテンプレート列車を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -426,6 +427,7 @@ impl RailwayData {
 
 // (segment, station)の代替
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -444,6 +446,7 @@ weaverail_id!(TemplateTrainSegmentId, "TSG_", TemplateTrainSegment);
 
 /// Weaverail上のテンプレート列車の駅間情報を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -506,6 +509,7 @@ weaverail_id!(TemplateTrainStationId, "TST_", TemplateTrainStation);
 
 /// Weaverail上のテンプレート列車の駅情報を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -559,6 +563,7 @@ impl PropertiableObject for TemplateTrainStation {
 
 /// テンプレート列車の停車種別を表す列挙体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,

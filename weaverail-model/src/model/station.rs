@@ -15,6 +15,7 @@ weaverail_id!(StationId, "STA_", Station);
 
 /// Weaverail上の1つの駅を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,

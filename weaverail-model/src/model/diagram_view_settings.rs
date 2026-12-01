@@ -10,6 +10,7 @@ weaverail_id!(DiagramViewSettingsId, "DVS_", DiagramViewSettings);
 
 /// ダイヤグラムを表示する際の設定を表す
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -44,6 +45,7 @@ impl PropertiableObject for DiagramViewSettings {
 }
 
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,

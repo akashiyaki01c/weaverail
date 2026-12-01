@@ -3,10 +3,11 @@
 use super::object_id::ObjectId;
 
 /// 参照元・参照先・参照フィールドを表す。
-#[derive(ts_rs::TS, Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(weaverail_object::DnaObjectable, ts_rs::TS, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ObjectReference {
     pub source: ObjectId,
     pub target: ObjectId,
+    #[dna(type_name = "&'static str")]
     pub field: &'static str,
 }
 

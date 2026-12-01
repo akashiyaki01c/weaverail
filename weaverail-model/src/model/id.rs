@@ -6,8 +6,20 @@ use std::fmt::Display;
 use serde::{Deserialize, Serialize};
 
 /// Weaverail上の識別子を表す構造体
-#[derive(ts_rs::TS, Clone, PartialEq, Default, Eq, Hash, Copy, Serialize, Deserialize)]
+#[derive(
+    weaverail_object::DnaObjectable,
+    ts_rs::TS,
+    Clone,
+    PartialEq,
+    Default,
+    Eq,
+    Hash,
+    Copy,
+    Serialize,
+    Deserialize,
+)]
 #[ts(as = "String")]
+#[dna(name = "value", type_name = "u32")]
 pub struct WeaverailId(pub u32);
 impl WeaverailId {
     pub fn new(id: u32) -> Self {
@@ -151,6 +163,19 @@ macro_rules! weaverail_id {
         impl $crate::primitives::TotalSizable<$name> for $name {
             fn get_heap_memory_size(&self) -> usize {
                 0
+            }
+        }
+
+        impl $crate::dna::DnaObject for $name {
+            fn dna() -> &'static $crate::dna::Dna {
+                const FIELDS: &[$crate::dna::FieldDna] = &[$crate::dna::FieldDna::new(
+                    "0",
+                    "value",
+                    "WeaverailId",
+                )];
+                const DNA: $crate::dna::Dna =
+                    $crate::dna::Dna::new(stringify!($name), stringify!($name), FIELDS);
+                &DNA
             }
         }
     };

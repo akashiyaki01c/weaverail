@@ -23,6 +23,7 @@ weaverail_id!(TrainId, "TRA_", Train);
 
 /// Weaverail上の1つの「列車」を表す
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -173,6 +174,7 @@ impl PropertiableObject for Train {
 
 /// Weaverail上のテンプレート列車への部分参照
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,

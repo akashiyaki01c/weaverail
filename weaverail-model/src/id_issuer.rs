@@ -9,6 +9,7 @@ use crate::model::id::WeaverailId;
 /// `next` は現在値を返してから内部カウンタを進める
 /// 発行済み ID の永続化や衝突検出は、呼び出し側またはプロジェクト全体の整合性管理が担う
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -19,6 +20,7 @@ use crate::model::id::WeaverailId;
     Deserialize,
 )]
 pub struct IdIssuer {
+    #[dna(read_only)]
     current: Cell<u32>,
 }
 

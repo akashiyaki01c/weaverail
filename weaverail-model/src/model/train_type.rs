@@ -16,6 +16,7 @@ weaverail_id!(TrainTypeId, "TYP_", TrainType);
 
 /// Weaverail上の1つの「列車種別」を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,

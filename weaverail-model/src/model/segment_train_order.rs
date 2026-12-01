@@ -7,6 +7,7 @@ use crate::path::Heddle;
 
 /// 駅間での列車の順序を表す
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,

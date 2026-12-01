@@ -41,6 +41,7 @@ pub use crate::rna::{RnaError, RnaObject};
 
 /// ユーザ定義で拡張が行える拡張プロパティを表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     ts_rs::TS,
     Clone,
     PartialEq,
@@ -50,6 +51,7 @@ pub use crate::rna::{RnaError, RnaObject};
     Deserialize,
     weaverail_object::RnaObjectable,
 )]
+#[dna(name = "values", type_name = "IndexMap<String,Heddle>")]
 pub struct ExtensionProperty(IndexMap<String, Heddle>);
 
 impl ExtensionProperty {

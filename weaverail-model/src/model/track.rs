@@ -18,6 +18,7 @@ weaverail_id!(TrackId, "TRC_", Track);
 
 /// Weaverail上の駅に存在している1つの列車番線を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,

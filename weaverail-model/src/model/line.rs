@@ -22,6 +22,7 @@ weaverail_id!(LineId, "LIN_", Line);
 
 /// 駅間への参照を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -38,6 +39,7 @@ pub struct SegmentRef {
 
 /// Weaverail上の1つの路線を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,

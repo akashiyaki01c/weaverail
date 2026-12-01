@@ -4710,6 +4710,7 @@ dependencies = [
 name = "weaverail-object"
 version = "0.2.7"
 dependencies = [
+ "proc-macro2",
  "quote",
  "syn 2.0.119",
 ]

@@ -15,6 +15,7 @@ weaverail_id!(LineSegmentId, "SGM_", Segment);
 
 /// Weaverail上の1つの路線に属する駅間を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,

@@ -6,7 +6,16 @@ use serde::{Deserialize, Serialize};
 
 /// WeaverailProject 内で識別されるオブジェクトの種類。
 #[derive(
-    ts_rs::TS, Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize,
+    weaverail_object::DnaObjectable,
+    ts_rs::TS,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Debug,
+    Serialize,
+    Deserialize,
 )]
 pub enum ObjectKind {
     Station,
@@ -24,7 +33,16 @@ pub enum ObjectKind {
 
 /// 型に依存しない共通のオブジェクト識別子。
 #[derive(
-    ts_rs::TS, Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize,
+    weaverail_object::DnaObjectable,
+    ts_rs::TS,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Debug,
+    Serialize,
+    Deserialize,
 )]
 pub struct ObjectId {
     pub kind: ObjectKind,

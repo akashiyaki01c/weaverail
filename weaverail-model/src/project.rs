@@ -19,6 +19,7 @@ use crate::{
 /// 鉄道データ、ビュー、ID 発行状態、メタデータ、拡張プロパティを 1 つにまとめる
 /// 永続化やコマンド適用の基準となるルートオブジェクトとして扱う
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -30,14 +31,17 @@ use crate::{
 )]
 pub struct WeaverailProject {
     /// プロジェクトに関する基本情報
+    #[dna(read_only)]
     pub metadata: ProjectMetadata,
     /// 鉄道・運行に関するドメインデータ
     pub railway: RailwayData,
     /// 表示・編集のためのビュー定義
     pub views: Views,
     /// プロジェクト内で一意なIDの発行状態
+    #[dna(read_only)]
     pub id_issuer: IdIssuer,
     /// 変更バージョン
+    #[dna(read_only)]
     pub version: u32,
     /// プロジェクトの拡張プロパティ
     pub properties: ExtensionProperty,
