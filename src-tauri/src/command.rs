@@ -26,9 +26,11 @@ pub mod train_type;
 pub mod weave;
 pub mod template_train;
 
+/// Tauri のイベント通知を行う [`EventEmitter`] の実装。
 pub struct TauriEmitter {
     handle: AppHandle,
 }
+/// 新しい `TauriEmitter` を作成する。
 impl TauriEmitter {
     pub fn new(handle: AppHandle) -> Self {
         Self { handle }
@@ -42,6 +44,7 @@ impl EventEmitter for TauriEmitter {
     }
 }
 
+/// 直前のコマンドを取り消す。
 #[tauri::command]
 pub async fn undo(state: tauri::State<'_, Mutex<AppState>>) -> Result<(), CommandError> {
     let result = state
@@ -52,6 +55,7 @@ pub async fn undo(state: tauri::State<'_, Mutex<AppState>>) -> Result<(), Comman
     result.unwrap_or(Ok(()))
 }
 
+/// Undo 可能かを返す。
 #[tauri::command]
 pub async fn undoable(state: tauri::State<'_, Mutex<AppState>>) -> Result<bool, CommandError> {
     Ok(state
@@ -61,6 +65,7 @@ pub async fn undoable(state: tauri::State<'_, Mutex<AppState>>) -> Result<bool, 
         .undoable())
 }
 
+/// 取り消したコマンドを再実行する。
 #[tauri::command]
 pub async fn redo(state: tauri::State<'_, Mutex<AppState>>) -> Result<(), CommandError> {
     let result = state
@@ -71,6 +76,7 @@ pub async fn redo(state: tauri::State<'_, Mutex<AppState>>) -> Result<(), Comman
     result.unwrap_or(Ok(()))
 }
 
+/// Redo 可能かを返す。
 #[tauri::command]
 pub async fn redoable(state: tauri::State<'_, Mutex<AppState>>) -> Result<bool, CommandError> {
     Ok(state
@@ -80,6 +86,7 @@ pub async fn redoable(state: tauri::State<'_, Mutex<AppState>>) -> Result<bool, 
         .redoable())
 }
 
+/// SVG ダイヤグラムを生成する。
 #[tauri::command]
 pub async fn get_svg(
     state: tauri::State<'_, Mutex<AppState>>,
@@ -151,6 +158,7 @@ pub async fn get_svg(
     Ok(result)
 }
 
+/// 駅間の座標情報を取得する。
 #[tauri::command]
 pub async fn get_warp_coords(
     state: tauri::State<'_, Mutex<AppState>>,
@@ -167,6 +175,7 @@ pub async fn get_warp_coords(
     Ok(coords)
 }
 
+/// 駅の座標情報を取得する。
 #[tauri::command]
 pub async fn get_warp_stations(
     state: tauri::State<'_, Mutex<AppState>>,

@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
     Serialize,
     Deserialize,
 )]
+/// プロジェクトに関する基本情報。
 pub struct ProjectMetadata {
     /// プロジェクト名
     pub project_name: String,

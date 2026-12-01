@@ -21,30 +21,32 @@ use serde::{Deserialize, Serialize};
 pub struct Time(u32);
 
 impl Time {
+    /// 時刻を `時` `分` `秒` から作成する。
     pub const fn new(hour: u32, minute: u32, second: u32) -> Self {
         Self(hour * 60 * 60 + minute * 60 + second)
     }
 
+    /// 0時0分からの累計秒で時刻を作成する。
     pub const fn new_from_total_second(second: u32) -> Self {
         Self(second)
     }
 
-    /// 0時0分からの累計秒
+    /// 0時0分からの累計秒数を返す。
     pub fn total_second(&self) -> u32 {
         self.0
     }
 
-    /// 時
+    /// 時を返す。
     pub fn get_hour(&self) -> u32 {
         self.0 / 60 / 60 % 24
     }
 
-    /// 分
+    /// 分を返す。
     pub fn get_minute(&self) -> u32 {
         self.0 / 60 % 60
     }
 
-    /// 秒
+    /// 秒を返す。
     pub fn get_second(&self) -> u32 {
         self.0 % 60
     }

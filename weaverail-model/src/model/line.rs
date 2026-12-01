@@ -60,6 +60,7 @@ pub struct Line {
     pub properties: ExtensionProperty,
 }
 impl Line {
+    /// 路線を作成する。
     pub fn new(id: LineId, name: &str, stations: &[SegmentRef]) -> Self {
         Self {
             id,

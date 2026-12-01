@@ -48,6 +48,7 @@ pub struct Train {
     pub properties: ExtensionProperty,
 }
 impl Train {
+    /// 列車を作成する。
     pub fn new(id: TrainId, timetable_id: TimetableId) -> Self {
         Self {
             id,

@@ -1,3 +1,6 @@
+//! Weaverail のデータ構造から DNA (静的スキーマ定義) と RNA (実行時フィールドアクセス)
+//! を導出するプロシージャルマクロを提供するクレート。
+
 extern crate proc_macro;
 use proc_macro::TokenStream;
 use quote::quote;
@@ -122,6 +125,7 @@ fn derive_dna_impl(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> 
     })
 }
 
+/// Weaverail DNA (静的スキーマ定義) を導出するプロシージャルマクロ。
 #[proc_macro_derive(DnaObjectable, attributes(dna))]
 pub fn derive_dna_objectable(item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as DeriveInput);
@@ -131,11 +135,13 @@ pub fn derive_dna_objectable(item: TokenStream) -> TokenStream {
     }
 }
 
+/// Weaverail DNA (静的スキーマ定義) を導出するプロシージャルマクロ (エイリアス)。
 #[proc_macro_derive(WeaverailDNA, attributes(dna))]
 pub fn derive_weaverail_dna(item: TokenStream) -> TokenStream {
     derive_dna_objectable(item)
 }
 
+/// Weaverail RNA (実行時フィールドアクセス) を導出するプロシージャルマクロ。
 #[proc_macro_derive(RnaObjectable)]
 pub fn derive_weaverail_rna(item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as DeriveInput);

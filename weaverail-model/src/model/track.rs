@@ -39,6 +39,7 @@ pub struct Track {
     pub properties: ExtensionProperty,
 }
 impl Track {
+    /// 番線を作成する。
     pub fn new(id: TrackId, station_id: StationId, name: &str) -> Self {
         Self {
             id,

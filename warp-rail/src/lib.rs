@@ -1,3 +1,5 @@
+//! ダイヤグラムのレイアウト計算（駅座標・時刻描画座標）を行うクレート。
+
 use std::collections::HashMap;
 use std::fmt::Write;
 
@@ -124,6 +126,9 @@ fn get_coord(
     Ok(if result { coord.upper_y } else { coord.lower_y })
 }
 
+/// 描画用の線路形状情報を生成する。
+///
+/// 各列車ごとのノード列から SVG のパスデータを構成する。
 pub fn get_svg(
     root: &WeaverailProject,
     timetable_id: TimetableId,

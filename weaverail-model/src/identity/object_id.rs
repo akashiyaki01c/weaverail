@@ -50,10 +50,12 @@ pub struct ObjectId {
 }
 
 impl ObjectId {
+    /// オブジェクト識別子を作成する。
     pub fn new(kind: ObjectKind, value: u32) -> Self {
         Self { kind, value }
     }
 
+    /// 識別子の接頭辞を返す（例: `STA`）。
     pub fn prefix(&self) -> &'static str {
         match self.kind {
             ObjectKind::Station => "STA",

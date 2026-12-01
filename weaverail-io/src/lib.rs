@@ -1,3 +1,5 @@
+//! Weaverail プロジェクトの保存・読み込みを行うクレート。
+
 use thiserror::Error;
 use weaverail_model::error::ModelError;
 
@@ -10,18 +12,24 @@ pub enum ProjectFormatVersion {
     V01 = 1,
 }
 
+/// IO 処理で発生するエラー。
 #[derive(Error, Debug)]
 pub enum WeaverailIoError {
+    /// ファイルが無効なフォーマット。
     #[error("File is invalid format")]
     InvalidMagicNumber,
+    /// サポートしていないフォーマットバージョン。
     #[error("unsupported format version")]
     UnsupportedFormatVersion,
+    /// IO エラー。
     #[error("io error")]
     Io(#[from] std::io::Error),
     #[error("weaverail model error")]
     ModelError(#[from] ModelError),
+    /// RON デシリアライズエラー。
     #[error("ron deserializing error")]
     RonDeserializeError(#[from] ron::de::SpannedError),
+    /// RON シリアライズエラー。
     #[error("ron serializing error")]
     RonSerializeError(#[from] ron::error::Error),
 }

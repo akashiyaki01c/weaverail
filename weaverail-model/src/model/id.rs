@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 #[dna(name = "value", type_name = "u32")]
 pub struct WeaverailId(pub u32);
 impl WeaverailId {
+    /// 識別子を作成する。
     pub fn new(id: u32) -> Self {
         Self(id)
     }

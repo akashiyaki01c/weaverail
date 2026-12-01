@@ -40,6 +40,7 @@ pub struct Timetable {
     pub properties: ExtensionProperty,
 }
 impl Timetable {
+    /// 時刻表を作成する。
     pub fn new(id: TimetableId, name: &str) -> Self {
         Self {
             id,

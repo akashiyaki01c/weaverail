@@ -1,3 +1,5 @@
+//! 駅と番線の追加・削除・名前変更を行う IPC コマンドを定義するモジュール。
+
 use std::sync::Mutex;
 
 use weaverail_model::model::{
@@ -14,6 +16,7 @@ use weaverail_operation::{
     },
 };
 
+/// 新しい駅 ID を生成する。
 #[tauri::command]
 #[specta::specta]
 pub async fn new_station_id(
@@ -23,6 +26,7 @@ pub async fn new_station_id(
     Ok(StationId::new(state.command_manager.project.id_issuer.next()))
 }
 
+/// 新しい番線 ID を生成する。
 #[tauri::command]
 #[specta::specta]
 pub async fn new_track_id(
@@ -32,6 +36,7 @@ pub async fn new_track_id(
     Ok(TrackId::new(state.command_manager.project.id_issuer.next()))
 }
 
+/// 駅を追加する。
 #[tauri::command]
 #[specta::specta]
 pub async fn add_station(
@@ -47,6 +52,7 @@ pub async fn add_station(
     Ok(())
 }
 
+/// 駅を削除する。
 #[tauri::command]
 #[specta::specta]
 pub async fn remove_station(
@@ -62,6 +68,7 @@ pub async fn remove_station(
     Ok(())
 }
 
+/// 駅の名前を変更する。
 #[tauri::command]
 #[specta::specta]
 pub async fn rename_station(
@@ -75,6 +82,7 @@ pub async fn rename_station(
     Ok(())
 }
 
+/// 番線を追加する。
 #[tauri::command]
 #[specta::specta]
 pub async fn add_track(
@@ -88,6 +96,7 @@ pub async fn add_track(
     Ok(())
 }
 
+/// 番線を削除する。
 #[tauri::command]
 #[specta::specta]
 pub async fn remove_track(
@@ -101,6 +110,7 @@ pub async fn remove_track(
     Ok(())
 }
 
+/// 番線の名前を変更する。
 #[tauri::command]
 #[specta::specta]
 pub async fn rename_track(

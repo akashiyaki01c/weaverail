@@ -1,3 +1,5 @@
+//! ディレクトリ形式のプロジェクト設定データ構造を定義するモジュール。
+
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};

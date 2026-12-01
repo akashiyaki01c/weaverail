@@ -1,3 +1,5 @@
+//! ディレクトリ形式の Weaverail プロジェクトファイルを読み書きするモジュール。
+
 use std::path::{Path, PathBuf};
 
 use indexmap::IndexMap;

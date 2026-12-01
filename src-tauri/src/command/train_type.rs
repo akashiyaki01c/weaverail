@@ -1,3 +1,5 @@
+//! 列車種別の追加・削除を行う IPC コマンドを定義するモジュール。
+
 use std::sync::Mutex;
 
 use weaverail_model::model::train_type::{TrainType, TrainTypeId};
@@ -9,6 +11,7 @@ use weaverail_operation::{
     },
 };
 
+/// 新しい列車種別 ID を生成する。
 #[tauri::command]
 #[specta::specta]
 pub async fn new_train_type_id(
@@ -20,6 +23,7 @@ pub async fn new_train_type_id(
     ))
 }
 
+/// 列車種別を追加する。
 #[tauri::command]
 #[specta::specta]
 pub async fn add_train_type(
@@ -35,6 +39,7 @@ pub async fn add_train_type(
     Ok(())
 }
 
+/// 列車種別を削除する。
 #[tauri::command]
 #[specta::specta]
 pub async fn remove_train_type(
