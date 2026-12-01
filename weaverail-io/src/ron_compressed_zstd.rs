@@ -1,86 +1,83 @@
 use std::{
     fs::File,
     io::{self, Read, Write},
-    path::PathBuf,
+    path::Path,
 };
 
-use weaverail_model::{metadata::Metadata, model::DiagramRoot};
+use weaverail_model::project::WeaverailProject;
 
-use crate::WeaverailIoError;
+use crate::{ProjectFormatVersion, WeaverailIoError};
 
-const MAGIC_NUMBER: &[u8; 4] = b"#DIA";
+const MAGIC_NUMBER: &[u8; 4] = b"#WVR";
 
 /// マジックナンバーが一致しているか
 fn check_magic_number(magic: &[u8; 4]) -> bool {
     magic == MAGIC_NUMBER
 }
 
-/// ファイルがWeaverailObjectであるかどうか
-pub fn is_file_weaverail(path: PathBuf) -> io::Result<bool> {
+/// ファイルが Weaverail プロジェクトであるかどうか
+pub fn is_file_weaverail(path: &Path) -> io::Result<bool> {
     let mut file = File::open(path)?;
     let mut magic = [0u8; 4];
     file.read_exact(&mut magic)?;
     Ok(check_magic_number(&magic))
 }
 
-/// Weaverailプロジェクトファイルを読み込む関数
-pub fn read_file(path: &PathBuf) -> Result<(DiagramRoot, Metadata), WeaverailIoError> {
+/// `.wvr` から WeaverailProject を読み込む。
+pub fn read_file(path: &Path) -> Result<WeaverailProject, WeaverailIoError> {
     let mut file = File::open(path)?;
     let mut magic = [0u8; 4];
     file.read_exact(&mut magic)?;
     if !check_magic_number(&magic) {
         return Err(WeaverailIoError::InvalidMagicNumber);
     }
-    let mut metadata_size = [0u8; 4];
-    file.read_exact(&mut metadata_size)?;
-    let mut metadata_raw = vec![0u8; u32::from_be_bytes(metadata_size) as usize];
-    file.read_exact(&mut metadata_raw)?;
-    let metadata = ron::de::from_reader(metadata_raw.as_slice())?;
+    let mut format_version = [0u8; 4];
+    file.read_exact(&mut format_version)?;
+    let format_version = u32::from_be_bytes(format_version);
+    if format_version != ProjectFormatVersion::V01 as u32 {
+        return Err(WeaverailIoError::UnsupportedFormatVersion);
+    }
 
     let decompressed = zstd::decode_all(file)?;
-    let root: DiagramRoot = ron::de::from_reader(decompressed.as_slice())?;
-    let _ = &root.validate()?;
+    let project: WeaverailProject = ron::de::from_reader(decompressed.as_slice())?;
+    let report = weaverail_operation::validate_project(&project);
+    if !report.is_ok() {
+        project.validate()?;
+    }
 
-    Ok((root, metadata))
+    Ok(project)
 }
 
-/// Weaverailプロジェクトファイルを書き込む関数
-pub fn write_file(
-    path: &PathBuf,
-    root: &DiagramRoot,
-    metadata: &Metadata,
-) -> Result<(), WeaverailIoError> {
-    let _ = &root.validate()?;
+/// WeaverailProject を `.wvr` に書き出す。
+pub fn write_file(path: &Path, project: &WeaverailProject) -> Result<(), WeaverailIoError> {
+    let report = weaverail_operation::validate_project(project);
+    if !report.is_ok() {
+        project.validate()?;
+    }
+
+    let body = ron::ser::to_string(project)?;
+    let compressed = zstd::encode_all(body.as_bytes(), 0)?;
 
     let mut file = File::create(path)?;
-
-    let metadata = ron::ser::to_string(&metadata)?;
-    let metadata = metadata.as_bytes();
-    let metadata_length = metadata.len() as u32;
-
-    let root = ron::ser::to_string(&root)?;
-    let root = zstd::encode_all(root.as_bytes(), 0)?;
-
     file.write_all(MAGIC_NUMBER)?;
-    file.write_all(&u32::to_be_bytes(metadata_length))?;
-    file.write_all(metadata)?;
-    file.write_all(&root)?;
+    file.write_all(&(ProjectFormatVersion::V01 as u32).to_be_bytes())?;
+    file.write_all(&compressed)?;
 
     Ok(())
 }
 
-#[test]
-fn write_read() {
-    let test_data = weaverail_testdata::diagram_root::get_test_data();
-    let start = std::time::Instant::now();
-    let path = PathBuf::from("./test.wvr");
-    let _ = write_file(&path, &test_data.root, &test_data.metadata);
-    let duration = start.elapsed();
-    println!("write_time: {}us", duration.as_micros());
-    let start = std::time::Instant::now();
-    let data = read_file(&path);
-    let duration = start.elapsed();
-    println!("read_time: {}us", duration.as_micros());
-    let _data = data.unwrap();
-    // println!("{:?}", _data);
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn write_read() {
+        let test_data = weaverail_testdata::project::get_test_data();
+        let path = PathBuf::from("./test.wvr");
+        write_file(&path, &test_data).unwrap();
+        assert!(is_file_weaverail(&path).unwrap());
+        let loaded = read_file(&path).unwrap();
+        assert_eq!(loaded, test_data);
+    }
 }

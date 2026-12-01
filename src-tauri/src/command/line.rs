@@ -13,7 +13,7 @@ use weaverail_operation::{
 #[specta::specta]
 pub async fn new_line_id(state: tauri::State<'_, Mutex<AppState>>) -> Result<LineId, CommandError> {
     let state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    Ok(LineId::new(state.command_manager.root.id_issuer.next()))
+    Ok(LineId::new(state.command_manager.project.id_issuer.next()))
 }
 
 #[tauri::command]

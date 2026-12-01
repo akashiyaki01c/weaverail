@@ -36,7 +36,7 @@
 
 ### 目標
 
-- `DiagramRoot` の基本操作を `weaverail-operation` に移す最小形を確立する
+- `WeaverailProject` の基本操作を `weaverail-operation` に移す最小形を確立する
 
 ### 実施内容
 
@@ -97,7 +97,7 @@
 
 ### 実施内容
 
-- `DiagramRoot` の内包 CRUD を減らす
+- `WeaverailProject` / `RailwayData` の内包 CRUD を減らす
 - 参照整合性チェックは `operation` に寄せる
 - モデルは構造定義と serialization を中心に保つ
 
@@ -110,10 +110,11 @@
 
 ## 実行状況
 
-現在の実施段階は「フェーズ 1: operation 層の最小抽出」を開始している。
+`WeaverailProject` への統合と operation / algorithm の分離は一段落している。
 
-- operation crate を実体化した
-- station に対する基本操作のラッパーを実装した
-- ここから他のモデルに対しても同じように API を広げていく
+- `WeaverailProject` が唯一の正規データモデルになり、`CommandManager` がこれを保持する
+- CRUD と Command / Undo / Redo は `weaverail-operation` に集約されている
+- `weft-rail` は `TrainOrderPlan` を返すだけになり、モデルを直接変更しない
+- `.wvr` / `.wvd` は `WeaverailProject` を読み書きする新しい形式に更新された
 
-次の工程では、`train`, `timetable`, `track` などの基本 CRUD を同じパターンで外へ出す。
+次の工程では、`ObjectId` の展開、Validator / Diagnostic、Path と Property の Command 接続を進める。

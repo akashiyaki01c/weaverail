@@ -4569,7 +4569,7 @@ dependencies = [
 
 [[package]]
 name = "warp-rail"
-version = "0.2.7"
+version = "0.2.8"
 dependencies = [
  "weaverail-model",
 ]
@@ -4659,7 +4659,7 @@ dependencies = [
 
 [[package]]
 name = "weaverail"
-version = "0.2.7"
+version = "0.2.8"
 dependencies = [
  "indexmap 2.14.0",
  "rquickjs",
@@ -4679,20 +4679,21 @@ dependencies = [
 
 [[package]]
 name = "weaverail-io"
-version = "0.2.7"
+version = "0.2.8"
 dependencies = [
  "indexmap 2.14.0",
  "ron",
  "serde",
  "thiserror 2.0.19",
  "weaverail-model",
+ "weaverail-operation",
  "weaverail-testdata",
  "zstd",
 ]
 
 [[package]]
 name = "weaverail-model"
-version = "0.2.7"
+version = "0.2.8"
 dependencies = [
  "indexmap 2.14.0",
  "ron",
@@ -4708,15 +4709,16 @@ dependencies = [
 
 [[package]]
 name = "weaverail-object"
-version = "0.2.7"
+version = "0.2.8"
 dependencies = [
+ "proc-macro2",
  "quote",
  "syn 2.0.119",
 ]
 
 [[package]]
 name = "weaverail-operation"
-version = "0.2.7"
+version = "0.2.8"
 dependencies = [
  "serde",
  "serde_json",
@@ -4727,7 +4729,7 @@ dependencies = [
 
 [[package]]
 name = "weaverail-testdata"
-version = "0.2.7"
+version = "0.2.8"
 dependencies = [
  "ron",
  "weaverail-model",
@@ -4839,7 +4841,7 @@ dependencies = [
 
 [[package]]
 name = "weft-rail"
-version = "0.2.7"
+version = "0.2.8"
 dependencies = [
  "criterion",
  "rustc-hash",

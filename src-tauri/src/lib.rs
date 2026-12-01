@@ -15,8 +15,8 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle();
             let mut app_state = AppState::new(Box::new(TauriEmitter::new(handle.clone())));
-            app_state.command_manager = weaverail_testdata::diagram_root::get_test_data_shortly();
-            app_state.command_manager.emitter = Box::new(TauriEmitter::new(handle.clone()));
+            app_state.command_manager.project =
+                weaverail_testdata::project::get_test_data_shortly();
 
             app.manage(Mutex::new(app_state));
             app.manage::<Mutex<Option<WeftTempStore>>>(Mutex::new(None));
@@ -27,7 +27,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            crate::command::data::get_root,
+            crate::command::data::get_project,
             crate::command::data::get_stations,
             crate::command::data::get_tracks,
             crate::command::data::get_segments,

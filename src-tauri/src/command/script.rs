@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use weaverail_model::model::{
     station::{Station, StationId},
     track::{Track, TrackId},
-    DiagramRoot,
+    WeaverailProject,
 };
 use weaverail_operation::{
     app::AppState,
@@ -102,10 +102,10 @@ fn parse_track_id(value: &str) -> Result<TrackId, rquickjs::Error> {
 
 fn execute_quickjs(
     source: &str,
-    initial_root: &DiagramRoot,
+    initial_root: &WeaverailProject,
     timeout: Duration,
     session: &mut ScriptSession,
-) -> Result<(DiagramRoot, usize, String), String> {
+) -> Result<(WeaverailProject, usize, String), String> {
     let forbidden = [
         "fetch(", "XMLHttpRequest", "WebSocket", "eval(", "Function(", "import(", "require(",
         "process.", "window.", "globalThis.", "tauri.", "__TAURI__", "import ",
@@ -129,7 +129,7 @@ fn execute_quickjs(
                 "_weaverailStationsList",
                 Func::from(MutFn::from(move || -> rquickjs::Result<String> {
                     let root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    let stations: Vec<_> = root.stations.values().cloned().collect();
+                    let stations: Vec<_> = root.railway.stations.values().cloned().collect();
                     serde_json::to_string(&stations)
                         .map_err(|error| js_error(format!("Failed to serialize stations: {error}")))
                 })),
@@ -154,7 +154,7 @@ fn execute_quickjs(
                     let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
                     let id = root.id_issuer.next();
                     let station = Station::new(StationId::new(id), name);
-                    root.add_station(station.clone())
+                    root.railway.add_station(station.clone())
                         .map_err(|error| js_error(format!("Failed to add station: {error}")))?;
                     serde_json::to_string(&station)
                         .map_err(|error| js_error(format!("Failed to serialize station: {error}")))
@@ -179,7 +179,7 @@ fn execute_quickjs(
                     }
                     let station_id = parse_station_id(&id)?;
                     let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    let station = root.stations.get_mut(&station_id)
+                    let station = root.railway.stations.get_mut(&station_id)
                         .ok_or_else(|| js_error("Station not found"))?;
                     station.name = name.to_string();
                     serde_json::to_string(station)
@@ -199,7 +199,7 @@ fn execute_quickjs(
                     }
                     let station_id = parse_station_id(&id)?;
                     let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    root.delete_station(station_id)
+                    root.railway.delete_station(station_id)
                         .map_err(|error| js_error(format!("Failed to remove station: {error}")))?;
                     Ok(())
                 })),
@@ -215,12 +215,12 @@ fn execute_quickjs(
                     let tracks: Vec<_> = match station_id.0 {
                         Some(station_id) => {
                             let station_id = parse_station_id(&station_id)?;
-                            root.tracks.values()
+                            root.railway.tracks.values()
                                 .filter(|track| track.station_id == station_id)
                                 .cloned()
                                 .collect()
                         }
-                        None => root.tracks.values().cloned().collect(),
+                        None => root.railway.tracks.values().cloned().collect(),
                     };
                     serde_json::to_string(&tracks)
                         .map_err(|error| js_error(format!("Failed to serialize tracks: {error}")))
@@ -245,12 +245,12 @@ fn execute_quickjs(
                     }
                     let station_id = parse_station_id(&input.station_id)?;
                     let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    if !root.stations.contains_key(&station_id) {
+                    if !root.railway.stations.contains_key(&station_id) {
                         return Err(js_error("Station not found"));
                     }
                     let id = root.id_issuer.next();
                     let track = Track::new(TrackId::new(id), station_id, name);
-                    root.add_track(track.clone())
+                    root.railway.add_track(track.clone())
                         .map_err(|error| js_error(format!("Failed to add track: {error}")))?;
                     serde_json::to_string(&track)
                         .map_err(|error| js_error(format!("Failed to serialize track: {error}")))
@@ -275,7 +275,7 @@ fn execute_quickjs(
                     }
                     let track_id = parse_track_id(&id)?;
                     let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    let track = root.tracks.get_mut(&track_id)
+                    let track = root.railway.tracks.get_mut(&track_id)
                         .ok_or_else(|| js_error("Track not found"))?;
                     track.name = name.to_string();
                     serde_json::to_string(track)
@@ -295,7 +295,7 @@ fn execute_quickjs(
                     }
                     let track_id = parse_track_id(&id)?;
                     let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    root.delete_track(track_id)
+                    root.railway.delete_track(track_id)
                         .map_err(|error| js_error(format!("Failed to remove track: {error}")))?;
                     Ok(())
                 })),
@@ -317,19 +317,21 @@ var console = {
 };
 var weaverail = {
   project: {
-    stations: {
-      list: () => JSON.parse(_weaverailStationsList()),
-      get: id => JSON.parse(_weaverailStationsList()).find(station => station.id === id),
-      create: input => JSON.parse(_weaverailStationsCreate(JSON.stringify(input))),
-      update: (id, input) => JSON.parse(_weaverailStationsUpdate(id, JSON.stringify(input))),
-      remove: id => _weaverailStationsRemove(id)
-    },
-    tracks: {
-      list: stationId => JSON.parse(_weaverailTracksList(stationId)),
-      get: id => JSON.parse(_weaverailTracksList()).find(track => track.id === id),
-      create: input => JSON.parse(_weaverailTracksCreate(JSON.stringify(input))),
-      update: (id, input) => JSON.parse(_weaverailTracksUpdate(id, JSON.stringify(input))),
-      remove: id => _weaverailTracksRemove(id)
+    railway: {
+      stations: {
+        list: () => JSON.parse(_weaverailStationsList()),
+        get: id => JSON.parse(_weaverailStationsList()).find(station => station.id === id),
+        create: input => JSON.parse(_weaverailStationsCreate(JSON.stringify(input))),
+        update: (id, input) => JSON.parse(_weaverailStationsUpdate(id, JSON.stringify(input))),
+        remove: id => _weaverailStationsRemove(id)
+      },
+      tracks: {
+        list: stationId => JSON.parse(_weaverailTracksList(stationId)),
+        get: id => JSON.parse(_weaverailTracksList()).find(track => track.id === id),
+        create: input => JSON.parse(_weaverailTracksCreate(JSON.stringify(input))),
+        update: (id, input) => JSON.parse(_weaverailTracksUpdate(id, JSON.stringify(input))),
+        remove: id => _weaverailTracksRemove(id)
+      }
     }
   }
 };
@@ -388,7 +390,7 @@ pub async fn run_script(
             success: false,
             output: String::new(),
             changed_objects: 0,
-            project_version: state.command_manager.root.version,
+            project_version: state.command_manager.project.version,
             elapsed_ms: 0,
             error: Some(ScriptError {
                 kind: "source-too-large".to_string(),
@@ -402,7 +404,7 @@ pub async fn run_script(
     let mut session = session_state
         .lock()
         .map_err(|_| CommandError::MutexLockError)?;
-    let old_root = state.command_manager.root.clone();
+    let old_root = state.command_manager.project.clone();
 
     match execute_quickjs(&source, &old_root, Duration::from_secs(30), &mut session) {
         Ok((new_root, changed_objects, output)) => {
@@ -413,7 +415,7 @@ pub async fn run_script(
                 success: true,
                 output,
                 changed_objects,
-                project_version: state.command_manager.root.version,
+                project_version: state.command_manager.project.version,
                 elapsed_ms: started.elapsed().as_millis().min(u64::MAX as u128) as u64,
                 error: None,
             })
@@ -451,26 +453,26 @@ mod tests {
 
     #[test]
     fn station_create_commits_in_working_root() {
-        let initial = DiagramRoot::default();
+        let initial = WeaverailProject::default();
         let source = r#"
-const station = weaverail.project.stations.create({ name: "Tokyo" });
+const station = weaverail.project.railway.stations.create({ name: "Tokyo" });
 console.log(station.name);
 "#;
 
         let mut session = ScriptSession::new().unwrap();
         let (root, changed, output) =
             execute_quickjs(source, &initial, Duration::from_secs(1), &mut session).unwrap();
-        assert_eq!(root.stations.len(), 1);
+        assert_eq!(root.railway.stations.len(), 1);
         assert_eq!(changed, 1);
-        assert_eq!(root.stations.values().next().unwrap().name, "Tokyo");
+        assert_eq!(root.railway.stations.values().next().unwrap().name, "Tokyo");
         assert_eq!(output, "Tokyo");
     }
 
     #[test]
     fn rollback_is_represented_by_execution_error() {
-        let initial = DiagramRoot::default();
+        let initial = WeaverailProject::default();
         let source = r#"
-weaverail.project.stations.create({ name: "First" });
+weaverail.project.railway.stations.create({ name: "First" });
 throw new Error("abort");
 "#;
 
@@ -481,7 +483,7 @@ throw new Error("abort");
 
     #[test]
     fn forbidden_api_is_rejected_before_execution() {
-        let initial = DiagramRoot::default();
+        let initial = WeaverailProject::default();
         assert!(
             execute_quickjs("fetch('https://example.com')", &initial, Duration::from_secs(1), &mut ScriptSession::new().unwrap())
                 .is_err()
@@ -490,7 +492,7 @@ throw new Error("abort");
 
     #[test]
     fn variables_persist_between_interactive_blocks() {
-        let initial = DiagramRoot::default();
+        let initial = WeaverailProject::default();
         let mut session = ScriptSession::new().unwrap();
         execute_quickjs("const answer = 42;", &initial, Duration::from_secs(1), &mut session)
             .unwrap();

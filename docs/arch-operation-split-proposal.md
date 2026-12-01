@@ -31,7 +31,7 @@
 
 `weaverail-model` は、できるだけ以下のみに限定する。
 
-- `DiagramRoot` などの状態保持構造
+- `WeaverailProject` などの状態保持構造
 - `Station`, `Track`, `Train`, `Timetable` などのドメインモデル
 - 参照 ID と構造の型定義
 - シリアライズ / TS 移行 / 生成系のユーティリティ
@@ -62,14 +62,14 @@
 #### 方向性
 
 - `weaverail-model` は純粋な DTO とする
-- `weaverail-operation` に `DiagramRootOps`, `TrainOps`, `TimetableOps` などを置く
+- `weaverail-operation` に `ProjectOps`, `TrainOps`, `TimetableOps` などを置く
 - `weft-rail` は `weaverail-model` を読むだけにして、`weaverail-operation` から呼び出す
 
 #### 例
 
 ```rust
 // weaverail-model
-pub struct DiagramRoot {
+pub struct WeaverailProject {
     pub stations: IndexMap<StationId, Station>,
     pub tracks: IndexMap<TrackId, Track>,
     pub trains: IndexMap<TrainId, Train>,
@@ -77,11 +77,11 @@ pub struct DiagramRoot {
 }
 
 // weaverail-operation
-pub fn add_station(root: &mut DiagramRoot, station: Station) -> Result<(), ModelError> {
+pub fn add_station(root: &mut WeaverailProject, station: Station) -> Result<(), ModelError> {
     // 追加ロジック
 }
 
-pub fn weave(root: &DiagramRoot, timetable_id: TimetableId) -> Result<Vec<ResultWeftTrain>, ModelError> {
+pub fn weave(root: &WeaverailProject, timetable_id: TimetableId) -> Result<Vec<ResultWeftTrain>, ModelError> {
     weft_rail::weave(root, timetable_id)
 }
 ```
@@ -95,7 +95,7 @@ pub fn weave(root: &DiagramRoot, timetable_id: TimetableId) -> Result<Vec<Result
 #### デメリット
 
 - 依然として `weaverail-operation` にロジックが集中しやすい
-- `DiagramRoot` の操作 API が散らばる可能性がある
+- `WeaverailProject` の操作 API が散らばる可能性がある
 
 #### 向いているケース
 
@@ -130,12 +130,12 @@ pub struct Timetable {
 
 // operation
 pub trait TimetableService {
-    fn create_timetable(&self, root: &mut DiagramRoot, name: &str) -> Result<TimetableId, ModelError>;
-    fn build_train_schedule(&self, root: &DiagramRoot, timetable_id: TimetableId) -> Result<Vec<ResultWeftTrain>, ModelError>;
+    fn create_timetable(&self, root: &mut WeaverailProject, name: &str) -> Result<TimetableId, ModelError>;
+    fn build_train_schedule(&self, root: &WeaverailProject, timetable_id: TimetableId) -> Result<Vec<ResultWeftTrain>, ModelError>;
 }
 
 // weft-rail
-pub fn weave(root: &DiagramRoot, timetable_id: TimetableId) -> Result<Vec<ResultWeftTrain>, ModelError> {
+pub fn weave(root: &WeaverailProject, timetable_id: TimetableId) -> Result<Vec<ResultWeftTrain>, ModelError> {
     // グラフ計算
 }
 ```
@@ -172,7 +172,7 @@ pub fn weave(root: &DiagramRoot, timetable_id: TimetableId) -> Result<Vec<Result
 
 ```rust
 pub struct DiagramContext<'a> {
-    pub root: &'a DiagramRoot,
+    pub root: &'a WeaverailProject,
     pub current_timetable: Option<TimetableId>,
 }
 
@@ -211,7 +211,7 @@ pub fn solve_schedule(ctx: &DiagramContext) -> Result<Vec<ResultWeftTrain>, Mode
 
 ```rust
 pub trait ScheduleEngine {
-    fn weave(&self, root: &DiagramRoot, timetable_id: TimetableId) -> Result<Vec<ResultWeftTrain>, ModelError>;
+    fn weave(&self, root: &WeaverailProject, timetable_id: TimetableId) -> Result<Vec<ResultWeftTrain>, ModelError>;
 }
 ```
 
@@ -246,7 +246,7 @@ weaverail-model
   └─ pure data model / typed IDs / serialization
 
 weaverail-operation
-  ├─ DiagramRootOps
+  ├─ ProjectOps
   ├─ TrainOperations
   ├─ TimetableOperations
   └─ ScheduleService
@@ -289,7 +289,7 @@ warp-rail
 
 #### 望ましい境界
 
-- `DiagramRoot` を読み取り、計算結果だけを返す
+- `WeaverailProject` を読み取り、計算結果だけを返す
 - バックエンドの状態変更やファイル保存を行わない
 - ドメインルールを持たない純粋な計算層にする
 
@@ -486,7 +486,7 @@ crates ごとの責務を明確に分けることは、単なる整理ではな�
 ### フェーズ2: 計算器を明確化する
 
 - `weft-rail` を計算専用に寄せる
-- `DiagramRoot` を読み取り専用として扱う
+- `WeaverailProject` を読み取り専用として扱う
 
 ### フェーズ3: インターフェース化する
 

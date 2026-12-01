@@ -20,7 +20,7 @@ pub async fn new_station_id(
     state: tauri::State<'_, Mutex<AppState>>,
 ) -> Result<StationId, CommandError> {
     let state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    Ok(StationId::new(state.command_manager.root.id_issuer.next()))
+    Ok(StationId::new(state.command_manager.project.id_issuer.next()))
 }
 
 #[tauri::command]
@@ -29,7 +29,7 @@ pub async fn new_track_id(
     state: tauri::State<'_, Mutex<AppState>>,
 ) -> Result<TrackId, CommandError> {
     let state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    Ok(TrackId::new(state.command_manager.root.id_issuer.next()))
+    Ok(TrackId::new(state.command_manager.project.id_issuer.next()))
 }
 
 #[tauri::command]

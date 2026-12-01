@@ -9,16 +9,17 @@ use crate::path::Heddle;
 use crate::{
     error::ModelError,
     model::{
-        DiagramRoot, ExtensionProperty, PropertiableObject, line_segment::LineSegmentId,
+        RailwayData, ExtensionProperty, PropertiableObject, line_segment::LineSegmentId,
         segment_train_order::SegmentTrainOrder,
     },
     weaverail_id,
 };
 
-weaverail_id!(TimetableId, "TBL_");
+weaverail_id!(TimetableId, "TBL_", Timetable);
 
 /// Weaverail上の1つの時刻表を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -47,7 +48,7 @@ impl Timetable {
         }
     }
 }
-impl DiagramRoot {
+impl RailwayData {
     /// 時刻表を追加する関数
     /// 既に同一IDの時刻表が存在している場合はエラーを返す
     pub fn add_timetable(&mut self, timetable: Timetable) -> Result<(), ModelError> {
@@ -108,6 +109,7 @@ impl PropertiableObject for Timetable {
 }
 
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -153,10 +155,10 @@ mod tests {
         assert_eq!(timetable.name, "休日時刻表");
     }
 
-    /// DiagramRoot に Timetable を追加・削除できることをテスト
+    /// RailwayData に Timetable を追加・削除できることをテスト
     #[test]
     fn test_add_and_delete_timetable() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let timetable_id = TimetableId::new(WeaverailId::new(1));
         let timetable = Timetable::new(timetable_id, "平日時刻表");
 
@@ -178,7 +180,7 @@ mod tests {
     /// 同一IDの Timetable を2つ追加しようとするとエラーになることをテスト
     #[test]
     fn test_duplicate_timetable_id_error() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let timetable_id = TimetableId::new(WeaverailId::new(1));
         let timetable1 = Timetable::new(timetable_id, "平日時刻表");
         let timetable2 = Timetable::new(timetable_id, "休日時刻表");
@@ -195,7 +197,7 @@ mod tests {
     /// 存在しない Timetable ID を削除しようとするとエラーになることをテスト
     #[test]
     fn test_delete_nonexistent_timetable() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let timetable_id = TimetableId::new(WeaverailId::new(1));
 
         let result = root.delete_timetable(timetable_id);
@@ -228,7 +230,7 @@ mod tests {
     /// 複数の Timetable を追加・管理できることをテスト
     #[test]
     fn test_multiple_timetables() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let mut timetable_ids = Vec::new();
 
         // 5つの時刻表を追加

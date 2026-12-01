@@ -1,4 +1,10 @@
-export * from "./bindings/DiagramRoot";
+export * from "./bindings/WeaverailProject";
+export * from "./bindings/RailwayData";
+export * from "./bindings/Views";
+export * from "./bindings/ProjectMetadata";
+export * from "./bindings/ObjectId";
+export * from "./bindings/ObjectKind";
+export * from "./bindings/ObjectReference";
 export * from "./bindings/ExtensionProperty";
 export * from "./bindings/WeaverailId";
 
@@ -39,6 +45,7 @@ export * from "./bindings/DiagramViewSegment";
 
 export * from "./bindings/ResultWeftTime";
 export * from "./bindings/ResultWeftTrain";
+export * from "./bindings/WeftStopType";
 
 export * from "./bindings/ResultSvg";
 export * from "./bindings/ResultSvgTrain";

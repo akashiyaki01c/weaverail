@@ -23,7 +23,7 @@ pub async fn new_template_train_segment_id(
 ) -> Result<TemplateTrainSegmentId, CommandError> {
     let state = state.lock().map_err(|_| CommandError::MutexLockError)?;
     Ok(TemplateTrainSegmentId::new(
-        state.command_manager.root.id_issuer.next(),
+        state.command_manager.project.id_issuer.next(),
     ))
 }
 
@@ -33,7 +33,7 @@ pub async fn new_template_train_station_id(
 ) -> Result<TemplateTrainStationId, CommandError> {
     let state = state.lock().map_err(|_| CommandError::MutexLockError)?;
     Ok(TemplateTrainStationId::new(
-        state.command_manager.root.id_issuer.next(),
+        state.command_manager.project.id_issuer.next(),
     ))
 }
 

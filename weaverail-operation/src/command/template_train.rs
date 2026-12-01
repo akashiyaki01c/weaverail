@@ -1,7 +1,7 @@
 use weaverail_model::{
     event::EmitEventType,
     model::{
-        DiagramRoot, TemplateTrainSegment, TemplateTrainStation,
+        WeaverailProject, TemplateTrainSegment, TemplateTrainStation,
         template_train::{TemplateTrain, TemplateTrainId, TemplateTrainSection},
     },
 };
@@ -23,20 +23,20 @@ impl AddTemplateTrainCommand {
 impl Command for AddTemplateTrainCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.add_template_train(self.template_train.clone())?;
+        obj.railway.add_template_train(self.template_train.clone())?;
         emitter.emit(EmitEventType::TemplateTrainAdded, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.delete_template_train(self.template_train.id)?;
+        obj.railway.delete_template_train(self.template_train.id)?;
         emitter.emit(EmitEventType::TemplateTrainDeleted, "");
         Ok(())
     }
@@ -61,10 +61,10 @@ impl RemoveTemplateTrainCommand {
 impl Command for RemoveTemplateTrainCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        let template_train = obj.delete_template_train(self.template_train_id)?;
+        let template_train = obj.railway.delete_template_train(self.template_train_id)?;
         self.template_train = Some(template_train);
         emitter.emit(EmitEventType::TemplateTrainDeleted, "");
         Ok(())
@@ -72,11 +72,11 @@ impl Command for RemoveTemplateTrainCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         if let Some(template_train) = self.template_train.clone() {
-            obj.add_template_train(template_train)?;
+            obj.railway.add_template_train(template_train)?;
         }
         emitter.emit(EmitEventType::TemplateTrainAdded, "");
         Ok(())
@@ -106,11 +106,11 @@ impl RenameTemplateTrainCommand {
 impl Command for RenameTemplateTrainCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let train = obj
-            .template_trains
+            .railway.template_trains
             .get_mut(&self.template_train_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_name = Some(train.name.clone());
@@ -121,11 +121,11 @@ impl Command for RenameTemplateTrainCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let train = obj
-            .template_trains
+            .railway.template_trains
             .get_mut(&self.template_train_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         if let Some(name) = &self.old_name {
@@ -163,31 +163,25 @@ impl PushFrontTemplateTrainSegmentCommand {
 impl Command for PushFrontTemplateTrainSegmentCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.push_front_template_segment(
+        obj.railway.push_front_template_segment(
             self.template_train_id,
             self.segment.clone(),
             self.station.clone(),
         )?;
-        let train = obj
-            .template_trains
-            .get_mut(&self.template_train_id)
-            .ok_or(CommandError::TargetObjectNotFound)?;
-        let section = train.segments.pop().ok_or(CommandError::Inconsistent)?;
-        train.segments.insert(0, section);
         emitter.emit(EmitEventType::TemplateTrainSegmentPushed, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let train = obj
-            .template_trains
+            .railway.template_trains
             .get_mut(&self.template_train_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         if train.segments.first().map(|section| section.segment.id) != Some(self.segment.id) {
@@ -220,16 +214,16 @@ impl PopBackTemplateTrainSegmentCommand {
 impl Command for PopBackTemplateTrainSegmentCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let section = obj
-            .template_trains
+            .railway.template_trains
             .get(&self.template_train_id)
             .and_then(|train| train.segments.last())
             .cloned()
             .ok_or(CommandError::TargetObjectNotFound)?;
-        obj.pop_back_template_segment(self.template_train_id)?;
+        obj.railway.pop_back_template_segment(self.template_train_id)?;
         self.section = Some(section);
         emitter.emit(EmitEventType::TemplateTrainSegmentPoped, "");
         Ok(())
@@ -237,12 +231,12 @@ impl Command for PopBackTemplateTrainSegmentCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let section = self.section.clone().ok_or(CommandError::Inconsistent)?;
         let train = obj
-            .template_trains
+            .railway.template_trains
             .get_mut(&self.template_train_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         train.segments.push(section);
@@ -272,16 +266,16 @@ impl PopFrontTemplateTrainSegmentCommand {
 impl Command for PopFrontTemplateTrainSegmentCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let section = obj
-            .template_trains
+            .railway.template_trains
             .get(&self.template_train_id)
             .and_then(|train| train.segments.first())
             .cloned()
             .ok_or(CommandError::TargetObjectNotFound)?;
-        obj.pop_front_template_segment(self.template_train_id)?;
+        obj.railway.pop_front_template_segment(self.template_train_id)?;
         self.section = Some(section);
         emitter.emit(EmitEventType::TemplateTrainSegmentPoped, "");
         Ok(())
@@ -289,12 +283,12 @@ impl Command for PopFrontTemplateTrainSegmentCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let section = self.section.clone().ok_or(CommandError::Inconsistent)?;
         let train = obj
-            .template_trains
+            .railway.template_trains
             .get_mut(&self.template_train_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         train.segments.insert(0, section);
@@ -310,9 +304,9 @@ mod tests {
 
     #[test]
     fn rename_template_train_command_restores_name() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let id = TemplateTrainId::new(WeaverailId::new(1));
-        root.add_template_train(TemplateTrain {
+        root.railway.add_template_train(TemplateTrain {
             id,
             name: "up".to_string(),
             ..Default::default()
@@ -322,16 +316,16 @@ mod tests {
         command
             .redo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.template_trains[&id].name, "down");
+        assert_eq!(root.railway.template_trains[&id].name, "down");
         command
             .undo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.template_trains[&id].name, "up");
+        assert_eq!(root.railway.template_trains[&id].name, "up");
     }
 
     #[test]
     fn rename_template_train_command_handles_missing_train() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let invalid_id = TemplateTrainId::new(WeaverailId::new(99));
         let mut command = RenameTemplateTrainCommand::new(invalid_id, "new");
         assert_eq!(

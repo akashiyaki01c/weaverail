@@ -1,9 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import { StationId, Station, TrackId, Track, LineSegmentId, LineSegment, LineId, Line, TrainTypeId, TrainType, TemplateTrainId, TemplateTrain, TemplateTrainSegmentId, TemplateTrainSegment, TemplateTrainStationId, TemplateTrainStation, TemplateTrainSection, TimetableId, Timetable, TrainId, Train, ResultWeftTrain, DiagramLogicalConvert, ResultSvg, DiagramRoot, Time, DiagramViewSettingsId } from "@weaverail/types";
+import { StationId, Station, TrackId, Track, LineSegmentId, LineSegment, LineId, Line, TrainTypeId, TrainType, TemplateTrainId, TemplateTrain, TemplateTrainSegmentId, TemplateTrainSegment, TemplateTrainStationId, TemplateTrainStation, TemplateTrainSection, TimetableId, Timetable, TrainId, Train, ResultWeftTrain, DiagramLogicalConvert, ResultSvg, WeaverailProject, Time, DiagramViewSettingsId } from "@weaverail/types";
 
 /** WeaverailのAPI群を表すオブジェクト */
 export interface WeaverailDataApi {
-	getRoot(): Promise<DiagramRoot>;
+	getProject(): Promise<WeaverailProject>;
 	getStations(): Promise<{ [key in StationId]: Station }>;
 	getTracks(): Promise<{ [key in TrackId]: Track }>;
 	getSegments(): Promise<{ [key in LineSegmentId]: LineSegment }>;
@@ -53,8 +53,8 @@ export interface ScriptError {
 /** WeaverailのAPI群を表すオブジェクト */
 export class WeaverailDataApiObject implements WeaverailDataApi {
 
-	async getRoot(): Promise<DiagramRoot> {
-		return await invoke("get_root");
+	async getProject(): Promise<WeaverailProject> {
+		return await invoke("get_project");
 	}
 
 	async getStations(): Promise<{ [key in StationId]: Station }> {

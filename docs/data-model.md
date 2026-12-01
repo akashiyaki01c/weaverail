@@ -1,5 +1,22 @@
 # Data Model of Weaverail
 
+## プロジェクト構造
+
+`WeaverailProject` が唯一の正規データモデルである。プロジェクト全体の項目と、ドメインデータ・
+ビュー定義・ID 発行状態を以下のように分離して保持する。
+
+| フィールド | 型 | 役割 |
+|---|---|---|
+| `metadata` | `ProjectMetadata` | プロジェクト名などの基本情報 |
+| `railway` | `RailwayData` | 駅・番線・路線・列車などの鉄道ドメインデータ |
+| `views` | `Views` | ダイヤグラム表示設定 (`diagram_views`) |
+| `id_issuer` | `IdIssuer` | プロジェクト内で一意な ID の発行状態 |
+| `version` | `u32` | 変更バージョン。キャッシュキーとしても利用する |
+| `properties` | `ExtensionProperty` | プロジェクトの拡張プロパティ |
+
+`CommandManager` は `project: WeaverailProject` のみを保持し、Undo/Redo もプロジェクト全体に対して
+行う。下図は `railway` と `views` に含まれるドメインデータの関係を示す。
+
 ```mermaid
 erDiagram
 
@@ -112,3 +129,6 @@ DiagramViewSegment {
 	SegmentRef segment
 }
 ```
+
+`DiagramViewSettings` の集合は `Views.diagram_views` に保持される。`Views` は `RailwayData` の
+実体を所有せず、`SegmentRef` などを通じて `railway` 内のオブジェクトを参照する。

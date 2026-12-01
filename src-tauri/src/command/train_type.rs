@@ -16,7 +16,7 @@ pub async fn new_train_type_id(
 ) -> Result<TrainTypeId, CommandError> {
     let state = state.lock().map_err(|_| CommandError::MutexLockError)?;
     Ok(TrainTypeId::new(
-        state.command_manager.root.id_issuer.next(),
+        state.command_manager.project.id_issuer.next(),
     ))
 }
 

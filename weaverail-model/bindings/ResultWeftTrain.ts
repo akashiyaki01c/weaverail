@@ -2,4 +2,15 @@
 import type { ResultWeftTime } from "./ResultWeftTime";
 import type { TrainId } from "./TrainId";
 
-export type ResultWeftTrain = { train_id: TrainId, times: Array<ResultWeftTime>, };
+/**
+ * `weft-rail` による 1 列車分の時刻計算結果
+ */
+export type ResultWeftTrain = { 
+/**
+ * 計算対象の列車 ID
+ */
+train_id: TrainId, 
+/**
+ * 駅ごとの到着・出発時刻
+ */
+times: Array<ResultWeftTime>, };

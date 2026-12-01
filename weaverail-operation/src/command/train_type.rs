@@ -1,7 +1,7 @@
 use weaverail_model::{
     event::EmitEventType,
     model::{
-        DiagramRoot,
+        WeaverailProject,
         train_type::{TrainType, TrainTypeId},
     },
 };
@@ -23,20 +23,20 @@ impl AddTrainTypeCommand {
 impl Command for AddTrainTypeCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.add_train_type(self.train_type.clone())?;
+        obj.railway.add_train_type(self.train_type.clone())?;
         emitter.emit(EmitEventType::TrainTypeAdded, "");
         Ok(())
     }
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        obj.delete_train_type(self.train_type.id)?;
+        obj.railway.delete_train_type(self.train_type.id)?;
         emitter.emit(EmitEventType::TrainTypeDeleted, "");
         Ok(())
     }
@@ -61,10 +61,10 @@ impl RemoveTrainTypeCommand {
 impl Command for RemoveTrainTypeCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        let train_type = obj.delete_train_type(self.train_type_id)?;
+        let train_type = obj.railway.delete_train_type(self.train_type_id)?;
         self.train_type = Some(train_type);
         emitter.emit(EmitEventType::TrainTypeDeleted, "");
         Ok(())
@@ -72,11 +72,11 @@ impl Command for RemoveTrainTypeCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         if let Some(train_type) = self.train_type.clone() {
-            obj.add_train_type(train_type)?;
+            obj.railway.add_train_type(train_type)?;
         }
         emitter.emit(EmitEventType::TrainTypeAdded, "");
         Ok(())
@@ -106,11 +106,11 @@ impl RenameTrainTypeCommand {
 impl Command for RenameTrainTypeCommand {
     fn redo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let train_type = obj
-            .train_types
+            .railway.train_types
             .get_mut(&self.train_type_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_name = Some(train_type.name.clone());
@@ -121,11 +121,11 @@ impl Command for RenameTrainTypeCommand {
 
     fn undo(
         &mut self,
-        obj: &mut DiagramRoot,
+        obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let train_type = obj
-            .train_types
+            .railway.train_types
             .get_mut(&self.train_type_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         if let Some(name) = &self.old_name {
@@ -143,23 +143,23 @@ mod tests {
 
     #[test]
     fn rename_train_type_command_restores_name() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let id = TrainTypeId::new(WeaverailId::new(1));
-        root.add_train_type(TrainType::new(id, "local")).unwrap();
+        root.railway.add_train_type(TrainType::new(id, "local")).unwrap();
         let mut command = RenameTrainTypeCommand::new(id, "rapid");
         command
             .redo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.train_types[&id].name, "rapid");
+        assert_eq!(root.railway.train_types[&id].name, "rapid");
         command
             .undo(&mut root, &crate::command::EmptyEventEmitter)
             .unwrap();
-        assert_eq!(root.train_types[&id].name, "local");
+        assert_eq!(root.railway.train_types[&id].name, "local");
     }
 
     #[test]
     fn rename_train_type_command_handles_missing_type() {
-        let mut root = DiagramRoot::default();
+        let mut root = WeaverailProject::default();
         let invalid_id = TrainTypeId::new(WeaverailId::new(99));
         let mut command = RenameTrainTypeCommand::new(invalid_id, "new");
         assert_eq!(

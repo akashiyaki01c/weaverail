@@ -1,64 +1,87 @@
-use weaverail_model::{metadata::Metadata, model::DiagramRoot};
+use weaverail_model::model::WeaverailProject;
 
 use super::{Command, CommandError, EventEmitter};
 
-/// モデルに対する操作を管理する構造体
+/// コマンド実行と Undo/Redo 履歴を管理する
+///
+/// `project` が現在の正規状態を保持する
+/// コマンド適用に成功した場合のみ履歴と `project.version` を更新する
 pub struct CommandManager {
-    pub root: DiagramRoot,
-    pub metadata: Metadata,
+    /// 現在のプロジェクト状態
+    pub project: WeaverailProject,
     undo_stack: Vec<Box<dyn Command>>,
     redo_stack: Vec<Box<dyn Command>>,
+    /// コマンド実行時にイベントを通知する emitter
     pub emitter: Box<dyn EventEmitter>,
 }
 
 impl CommandManager {
+    /// 空のプロジェクトと履歴を持つ `CommandManager` を作成する
     pub fn new(emitter: Box<dyn EventEmitter>) -> Self {
         Self {
             emitter,
-            metadata: Metadata::default(),
-            root: DiagramRoot::default(),
+            project: WeaverailProject::default(),
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
         }
     }
 
-    /// 操作を実行する
+    /// コマンドを実行する
+    ///
+    /// `redo` が成功した場合、Undo スタックへ積み Redo スタックを消去する
+    /// 失敗したコマンドは履歴に積まない
     pub fn execute(&mut self, mut cmd: Box<dyn Command>) {
-        if cmd.redo(&mut self.root, self.emitter.as_ref()).is_ok() {
+        if cmd
+            .redo(&mut self.project, self.emitter.as_ref())
+            .is_ok()
+        {
             self.undo_stack.push(cmd);
             self.redo_stack.clear();
+            self.bump_version();
         }
-        self.root.version += 1;
     }
 
-    /// 元に戻す
+    /// 直前のコマンドを取り消す
+    ///
+    /// 履歴がない場合は `None` を返す
     pub fn undo(&mut self) -> Option<Result<(), CommandError>> {
         if let Some(mut cmd) = self.undo_stack.pop() {
-            let undo: Result<(), CommandError> = cmd.undo(&mut self.root, self.emitter.as_ref());
+            let result = cmd.undo(&mut self.project, self.emitter.as_ref());
             self.redo_stack.push(cmd);
-            return Some(undo);
+            if result.is_ok() {
+                self.project.version = self.project.version.saturating_sub(1);
+            }
+            return Some(result);
         }
-        self.root.version -= 1;
         None
     }
 
-    /// やり直す
+    /// 取り消したコマンドを再実行する
+    ///
+    /// 履歴がない場合は `None` を返す
     pub fn redo(&mut self) -> Option<Result<(), CommandError>> {
         if let Some(mut cmd) = self.redo_stack.pop() {
-            let redo = cmd.redo(&mut self.root, self.emitter.as_ref());
+            let result = cmd.redo(&mut self.project, self.emitter.as_ref());
             self.undo_stack.push(cmd);
-            return Some(redo);
+            if result.is_ok() {
+                self.bump_version();
+            }
+            return Some(result);
         }
-        self.root.version += 1;
         None
     }
 
-    /// もとに戻すことが可能か
+    /// プロジェクトバージョンを進める
+    fn bump_version(&mut self) {
+        self.project.version = self.project.version.wrapping_add(1);
+    }
+
+    /// Undo 可能かを返す
     pub fn undoable(&self) -> bool {
         !self.undo_stack.is_empty()
     }
 
-    /// やり直すことが可能か
+    /// Redo 可能かを返す
     pub fn redoable(&self) -> bool {
         !self.redo_stack.is_empty()
     }

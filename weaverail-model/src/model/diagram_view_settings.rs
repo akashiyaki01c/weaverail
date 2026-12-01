@@ -1,16 +1,16 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    error::ModelError,
-    model::{DiagramRoot, ExtensionProperty, PropertiableObject, line::SegmentRef},
+    model::{ExtensionProperty, PropertiableObject, line::SegmentRef},
     path::Heddle,
     weaverail_id,
 };
 
-weaverail_id!(DiagramViewSettingsId, "DVS_");
+weaverail_id!(DiagramViewSettingsId, "DVS_", DiagramViewSettings);
 
 /// ダイヤグラムを表示する際の設定を表す
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -30,28 +30,6 @@ pub struct DiagramViewSettings {
     /// 拡張プロパティ
     pub properties: ExtensionProperty,
 }
-impl DiagramRoot {
-    /// 駅間データが正常な値であるかを検証する
-    pub fn validate_diagram_view_settings(
-        &self,
-        diagram_view_settings_id: DiagramViewSettingsId,
-    ) -> Result<(), ModelError> {
-        let diagram_view_settings = self
-            .diagram_view_settings
-            .get(&diagram_view_settings_id)
-            .ok_or(ModelError::ObjectNotFound)?;
-        for seg in &diagram_view_settings.segments {
-            if let DiagramViewSegment::StationBetween { segment } = seg {
-                let _ = self
-                    .segments
-                    .get(&segment.segment_id)
-                    .ok_or(ModelError::ObjectNotFound)?;
-            }
-        }
-
-        Ok(())
-    }
-}
 impl PropertiableObject for DiagramViewSettings {
     fn get_property(&self, id: &str) -> Option<&Heddle> {
         self.properties.get(id)
@@ -67,6 +45,7 @@ impl PropertiableObject for DiagramViewSettings {
 }
 
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -93,12 +72,16 @@ impl Default for DiagramViewSegment {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{
-        id::WeaverailId,
-        line::SegmentRef,
-        line_segment::{LineSegment, LineSegmentId},
-        station::Station,
-        station::StationId,
+    use crate::{
+        model::{
+            id::WeaverailId,
+            line::SegmentRef,
+            line_segment::{LineSegment, LineSegmentId},
+            station::Station,
+            station::StationId,
+        },
+        railway_data::RailwayData,
+        views::Views,
     };
 
     #[test]
@@ -109,16 +92,21 @@ mod tests {
 
     #[test]
     fn test_validate_diagram_view_settings() {
-        let mut root = DiagramRoot::default();
+        let mut railway = RailwayData::default();
+        let mut views = Views::default();
         let start_station = StationId::new(WeaverailId::new(1));
         let end_station = StationId::new(WeaverailId::new(2));
         let segment_id = LineSegmentId::new(WeaverailId::new(3));
         let settings_id = DiagramViewSettingsId::new(WeaverailId::new(4));
 
-        root.add_station(Station::new(start_station, "梅田"))
+        railway
+            .add_station(Station::new(start_station, "梅田"))
             .unwrap();
-        root.add_station(Station::new(end_station, "大阪")).unwrap();
-        root.add_segment(LineSegment::new(segment_id, start_station, end_station))
+        railway
+            .add_station(Station::new(end_station, "大阪"))
+            .unwrap();
+        railway
+            .add_segment(LineSegment::new(segment_id, start_station, end_station))
             .unwrap();
 
         let settings = DiagramViewSettings {
@@ -132,13 +120,17 @@ mod tests {
             }],
             properties: ExtensionProperty::new(),
         };
-        root.diagram_view_settings.insert(settings_id, settings);
+        views.diagram_views.insert(settings_id, settings);
 
-        assert!(root.validate_diagram_view_settings(settings_id).is_ok());
-        assert!(
-            root.validate_diagram_view_settings(DiagramViewSettingsId::new(WeaverailId::new(99)))
-                .is_err()
-        );
+        assert!(views
+            .validate_diagram_view_settings(&railway, settings_id)
+            .is_ok());
+        assert!(views
+            .validate_diagram_view_settings(
+                &railway,
+                DiagramViewSettingsId::new(WeaverailId::new(99))
+            )
+            .is_err());
     }
 
     #[test]

@@ -10,8 +10,11 @@ use weaverail_model::{
     },
     result_weft::ResultWeftTrain,
 };
-use weaverail_operation::{app::AppState, command::CommandError};
-use weft_rail::shuutle::insert_train_order;
+use weaverail_operation::{
+    app::AppState,
+    command::{train::AddTrainCommand, CommandError, SetTrainOrderCommand},
+};
+use weft_rail::shuutle::plan_train_order;
 
 #[tauri::command]
 #[specta::specta]
@@ -20,7 +23,7 @@ pub async fn weave(
     state: tauri::State<'_, Mutex<AppState>>,
 ) -> Result<Vec<ResultWeftTrain>, CommandError> {
     let state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    Ok(weft_rail::weave(&state.command_manager.root, timetable_id)?)
+    Ok(weft_rail::weave(&state.command_manager.project, timetable_id)?)
 }
 
 #[tauri::command]
@@ -34,26 +37,46 @@ pub async fn debug_insert_train(
     let start = std::time::Instant::now();
 
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    let root = &mut state.command_manager.root;
 
-    let mut add_train = Train::new(TrainId(root.id_issuer.next()), timetable_id);
+    let (template_train_id, start_station_id, end_station_id) = {
+        let project = &state.command_manager.project;
+        (
+            project
+                .railway
+                .find_template_train_by_name("神姫線下り-普通")
+                .ok_or(CommandError::TargetObjectNotFound)?
+                .id,
+            project
+                .railway
+                .find_station_by_name("湊川")
+                .ok_or(CommandError::TargetObjectNotFound)?
+                .id,
+            project
+                .railway
+                .find_station_by_name("姫路")
+                .ok_or(CommandError::TargetObjectNotFound)?
+                .id,
+        )
+    };
+
+    let train_id = TrainId(state.command_manager.project.id_issuer.next());
+    let mut add_train = Train::new(train_id, timetable_id);
     add_train.template_segments = vec![TemplateSegment {
-        template_train_id: root
-            .find_template_train_by_name("神姫線下り-普通")
-            .unwrap()
-            .id,
-        start_station_id: root.find_station_by_name("湊川").unwrap().id,
-        end_station_id: root.find_station_by_name("姫路").unwrap().id,
+        template_train_id,
+        start_station_id,
+        end_station_id,
     }];
     add_train.start_departure_time = starting_departure_time;
 
-    let _ = &root.trains.insert(add_train.id, add_train.clone());
+    state
+        .command_manager
+        .execute(Box::new(AddTrainCommand::new(timetable_id, add_train)));
 
-    let _ = insert_train_order(root, timetable_id, add_train.id);
+    let plan = plan_train_order(&state.command_manager.project, timetable_id, train_id)?;
+    let command = SetTrainOrderCommand::new(&state.command_manager.project, plan);
+    state.command_manager.execute(Box::new(command));
 
-    root.version += 1;
-
-    let _ = handle.emit(EmitEventType::TrainAdded.into(), ());
+    let _ = handle.emit(EmitEventType::TrainOrderChanged.into(), ());
 
     let duration = start.elapsed();
     println!("insert-train {:?}us", duration.as_micros());

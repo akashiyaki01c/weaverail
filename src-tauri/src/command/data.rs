@@ -1,19 +1,19 @@
 use std::sync::Mutex;
 
 use indexmap::IndexMap;
-use weaverail_model::model::*;
+use weaverail_model::{model::*, project::WeaverailProject};
 use weaverail_operation::{app::AppState, command::CommandError};
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_root(
+pub async fn get_project(
     state: tauri::State<'_, Mutex<AppState>>,
-) -> Result<DiagramRoot, CommandError> {
+) -> Result<WeaverailProject, CommandError> {
     Ok(state
         .lock()
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
-        .root
+        .project
         .clone())
 }
 
@@ -26,7 +26,8 @@ pub async fn get_stations(
         .lock()
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
-        .root
+        .project
+        .railway
         .stations
         .clone())
 }
@@ -40,7 +41,8 @@ pub async fn get_tracks(
         .lock()
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
-        .root
+        .project
+        .railway
         .tracks
         .clone())
 }
@@ -54,7 +56,8 @@ pub async fn get_segments(
         .lock()
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
-        .root
+        .project
+        .railway
         .segments
         .clone())
 }
@@ -68,7 +71,8 @@ pub async fn get_lines(
         .lock()
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
-        .root
+        .project
+        .railway
         .lines
         .clone())
 }
@@ -82,7 +86,8 @@ pub async fn get_train_types(
         .lock()
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
-        .root
+        .project
+        .railway
         .train_types
         .clone())
 }
@@ -96,7 +101,8 @@ pub async fn get_template_trains(
         .lock()
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
-        .root
+        .project
+        .railway
         .template_trains
         .clone())
 }
@@ -110,7 +116,8 @@ pub async fn get_timetables(
         .lock()
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
-        .root
+        .project
+        .railway
         .timetables
         .clone())
 }
@@ -124,7 +131,8 @@ pub async fn get_trains(
         .lock()
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
-        .root
+        .project
+        .railway
         .trains
         .clone())
 }

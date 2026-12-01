@@ -21,7 +21,7 @@ const FORBIDDEN_IDENTIFIERS = new Set([
 export function ScriptConsole() {
   const { manager } = useExtensionManager();
   const [source, setSource] = useState(
-    '// station/track API example\nconst stations = weaverail.project.stations.list();\nconsole.log(stations.length + " station(s)");',
+    '// station/track API example\nconst stations = weaverail.project.railway.stations.list();\nconsole.log(stations.length + " station(s)");',
   );
   const [output, setOutput] = useState("");
   const [history, setHistory] = useState<string[]>([]);

@@ -34,7 +34,7 @@ use crate::time_result_diff::get_time_result_diff;
 /// ノード生成、トポロジカルソート、最長経路計算、結果変換を順に実行する。
 /// 時刻表や参照先のモデルが存在しない場合は [`ModelError`] を返す。
 pub fn weave(
-    root: &DiagramRoot,
+    root: &WeaverailProject,
     timetable_id: TimetableId,
 ) -> Result<Vec<ResultWeftTrain>, ModelError> {
     let start = std::time::Instant::now();
@@ -72,19 +72,18 @@ fn weave_test() {
     use weaverail_model::model::train::Train;
     use weaverail_model::model::train::TrainId;
 
-    let test_data = weaverail_testdata::diagram_root::get_test_data();
+    let test_data = weaverail_testdata::project::get_test_data();
     let timetable_id = test_data
-        .root
-        .timetables
+        .railway.timetables
         .values()
         .find(|_| true)
         .unwrap()
         .id;
-    let timetable = test_data.root.timetables.get(&timetable_id).unwrap();
+    let timetable = test_data.railway.timetables.get(&timetable_id).unwrap();
 
     let start = std::time::Instant::now();
     let mut nodes: (WeftNode, HashMap<TrainId, Vec<WeftNode>>) =
-        make_node(&test_data.root, timetable_id).unwrap();
+        make_node(&test_data, timetable_id).unwrap();
     let duration = start.elapsed();
     println!("make_node: {}ms", duration.as_millis());
 
@@ -105,13 +104,12 @@ fn weave_test() {
 
     let start = std::time::Instant::now();
     let result: Vec<ResultWeftTrain> =
-        get_time_result(&test_data.root, timetable_id, node_array, &times).unwrap();
+        get_time_result(&test_data, timetable_id, node_array, &times).unwrap();
     let duration = start.elapsed();
     println!("get_time: {}ms", duration.as_millis());
 
     let mut trains: Vec<&Train> = test_data
-        .root
-        .trains
+        .railway.trains
         .values()
         .filter(|train| train.timetable_id == timetable_id)
         .collect();
@@ -132,8 +130,7 @@ fn weave_test() {
             let start = v[0];
             let end = v[1];
             let segment = *&test_data
-                .root
-                .find_segment_by_name(start, end)
+                .railway.find_segment_by_name(start, end)
                 .unwrap()
                 .segment_id;
             (false, segment, trains[1].id, trains[3].id)
@@ -153,18 +150,17 @@ fn weave_test() {
 
 #[test]
 fn weave_test_diff() {
-    let test_data = weaverail_testdata::diagram_root::get_test_data();
+    let test_data = weaverail_testdata::project::get_test_data();
     let timetable_id = test_data
-        .root
-        .timetables
+        .railway.timetables
         .values()
         .find(|_| true)
         .unwrap()
         .id;
-    let _timetable = test_data.root.timetables.get(&timetable_id).unwrap();
+    let _timetable = test_data.railway.timetables.get(&timetable_id).unwrap();
 
     let start = std::time::Instant::now();
-    let nodes: WeftTempObj = make_node_diff::make_node(&test_data.root, timetable_id).unwrap();
+    let nodes: WeftTempObj = make_node_diff::make_node(&test_data, timetable_id).unwrap();
     let duration = start.elapsed();
     println!("make_node: {}us", duration.as_micros());
 
@@ -182,7 +178,7 @@ fn weave_test_diff() {
 
     let start = std::time::Instant::now();
     let _result: Vec<ResultWeftTrain> =
-        get_time_result_diff(&test_data.root, timetable_id, &nodes, &time).unwrap();
+        get_time_result_diff(&test_data, timetable_id, &nodes, &time).unwrap();
     let duration = start.elapsed();
     println!("get_time: {}us", duration.as_micros());
 
@@ -195,23 +191,22 @@ fn make_node_test() {
     use weaverail_model::model::train::TrainId;
 
     // 前処理 開始
-    let test_data = weaverail_testdata::diagram_root::get_test_data();
+    let test_data = weaverail_testdata::project::get_test_data();
     let timetable_id = test_data
-        .root
-        .timetables
+        .railway.timetables
         .values()
         .find(|_| true)
         .unwrap()
         .id;
-    let _timetable = test_data.root.timetables.get(&timetable_id).unwrap();
+    let _timetable = test_data.railway.timetables.get(&timetable_id).unwrap();
     // 前処理 終了
 
     let nodes: (WeftNode, HashMap<TrainId, Vec<WeftNode>>) =
-        make_node::make_node(&test_data.root, timetable_id).unwrap();
+        make_node::make_node(&test_data, timetable_id).unwrap();
     let converted_nodes: Vec<&WeftNode> = make_node::get_node_by_nodeid(&nodes.0, &nodes.1);
     let node_array: Vec<&WeftNode> = sort::sort_node(&converted_nodes).unwrap();
 
-    let diff_nodes: WeftTempObj = make_node_diff::make_node(&test_data.root, timetable_id).unwrap();
+    let diff_nodes: WeftTempObj = make_node_diff::make_node(&test_data, timetable_id).unwrap();
     let diff_node_array: Vec<usize> = sort_diff::sort_node(&diff_nodes).unwrap();
 
     assert!(node_array.len() == diff_node_array.len());
@@ -231,9 +226,9 @@ fn make_node_test() {
     }
 
     let result: Vec<ResultWeftTrain> =
-        time_result::get_time_result(&test_data.root, timetable_id, node_array, &ripple).unwrap();
+        time_result::get_time_result(&test_data, timetable_id, node_array, &ripple).unwrap();
     let diff_result: Vec<ResultWeftTrain> =
-        get_time_result_diff(&test_data.root, timetable_id, &diff_nodes, &diff_ripple).unwrap();
+        get_time_result_diff(&test_data, timetable_id, &diff_nodes, &diff_ripple).unwrap();
 
     assert!(result.len() == diff_result.len());
     for i in 0..result.len() {

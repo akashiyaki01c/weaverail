@@ -6,8 +6,20 @@ use std::fmt::Display;
 use serde::{Deserialize, Serialize};
 
 /// Weaverail上の識別子を表す構造体
-#[derive(ts_rs::TS, Clone, PartialEq, Default, Eq, Hash, Copy, Serialize, Deserialize)]
+#[derive(
+    weaverail_object::DnaObjectable,
+    ts_rs::TS,
+    Clone,
+    PartialEq,
+    Default,
+    Eq,
+    Hash,
+    Copy,
+    Serialize,
+    Deserialize,
+)]
 #[ts(as = "String")]
+#[dna(name = "value", type_name = "u32")]
 pub struct WeaverailId(pub u32);
 impl WeaverailId {
     pub fn new(id: u32) -> Self {
@@ -49,7 +61,7 @@ impl TryFrom<crate::path::Heddle> for WeaverailId {
 
 #[macro_export]
 macro_rules! weaverail_id {
-    ($name: ident, $id: expr) => {
+    ($name: ident, $id: expr, $kind: ident) => {
         #[derive(ts_rs::TS, Clone, Copy, PartialEq, Eq, Hash, Default)]
         pub struct $name(pub $crate::model::id::WeaverailId);
 
@@ -77,8 +89,12 @@ macro_rules! weaverail_id {
                 use std::str::FromStr;
 
                 let s = String::deserialize(deserializer)?;
-                let id = &s[..4];
-                let uuid = &s[4..];
+                let id = s.get(..4).ok_or_else(|| {
+                    serde::de::Error::custom("id string is shorter than the prefix")
+                })?;
+                let uuid = s.get(4..).ok_or_else(|| {
+                    serde::de::Error::custom("id string is shorter than the prefix")
+                })?;
 
                 let number = u32::from_str(uuid);
                 if let Ok(number) = number {
@@ -124,9 +140,42 @@ macro_rules! weaverail_id {
             }
         }
 
+        impl From<$name> for $crate::identity::ObjectId {
+            fn from(value: $name) -> Self {
+                $crate::identity::ObjectId::new(
+                    $crate::identity::ObjectKind::$kind,
+                    value.0.0,
+                )
+            }
+        }
+
+        impl TryFrom<$crate::identity::ObjectId> for $name {
+            type Error = $crate::error::ModelError;
+
+            fn try_from(value: $crate::identity::ObjectId) -> Result<Self, Self::Error> {
+                if value.kind != $crate::identity::ObjectKind::$kind {
+                    return Err($crate::error::ModelError::ObjectKindMismatch);
+                }
+                Ok($name($crate::model::id::WeaverailId(value.value)))
+            }
+        }
+
         impl $crate::primitives::TotalSizable<$name> for $name {
             fn get_heap_memory_size(&self) -> usize {
                 0
+            }
+        }
+
+        impl $crate::dna::DnaObject for $name {
+            fn dna() -> &'static $crate::dna::Dna {
+                const FIELDS: &[$crate::dna::FieldDna] = &[$crate::dna::FieldDna::new(
+                    "0",
+                    "value",
+                    "WeaverailId",
+                )];
+                const DNA: $crate::dna::Dna =
+                    $crate::dna::Dna::new(stringify!($name), stringify!($name), FIELDS);
+                &DNA
             }
         }
     };

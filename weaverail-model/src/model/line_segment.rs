@@ -5,16 +5,17 @@ use crate::path::Heddle;
 use crate::{
     error::ModelError,
     model::{
-        DiagramRoot, ExtensionProperty, PropertiableObject,
+        RailwayData, ExtensionProperty, PropertiableObject,
         station::{Station, StationId},
     },
     weaverail_id,
 };
 
-weaverail_id!(LineSegmentId, "SGM_");
+weaverail_id!(LineSegmentId, "SGM_", Segment);
 
 /// Weaverail上の1つの路線に属する駅間を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -46,7 +47,7 @@ impl LineSegment {
 
     /// 開始駅を取得する関数
     /// 計算量は `O(1)`
-    pub fn start_station<'a>(&self, root: &'a DiagramRoot) -> Result<&'a Station, ModelError> {
+    pub fn start_station<'a>(&self, root: &'a RailwayData) -> Result<&'a Station, ModelError> {
         root.stations
             .get(&self.start_station)
             .ok_or(ModelError::ObjectNotFound)
@@ -54,7 +55,7 @@ impl LineSegment {
 
     /// 終了駅を取得する関数
     /// 計算量は `O(1)`
-    pub fn end_station<'a>(&self, root: &'a DiagramRoot) -> Result<&'a Station, ModelError> {
+    pub fn end_station<'a>(&self, root: &'a RailwayData) -> Result<&'a Station, ModelError> {
         root.stations
             .get(&self.end_station)
             .ok_or(ModelError::ObjectNotFound)
@@ -65,7 +66,7 @@ impl LineSegment {
         self.start_station == station_id || self.end_station == station_id
     }
 }
-impl DiagramRoot {
+impl RailwayData {
     /// 駅間を追加する関数
     /// 計算オーダは `O(1)`
     /// 既に同一IDの駅間が存在している場合はエラーを返す
@@ -80,26 +81,11 @@ impl DiagramRoot {
     }
 
     /// 駅間を削除する関数
-    /// 計算オーダは `O(segments.len + template_trains.len)`
-    /// 指定IDの駅が存在しない場合はエラーを返す
-    /// 路線から参照されている場合はエラーを返す
-    /// テンプレート列車から参照されている場合はエラーを返す
+    /// 計算オーダは `O(references scan)`
+    /// 指定IDの駅間が存在しない場合はエラーを返す
+    /// 他オブジェクトから参照されている場合はエラーを返す
     pub fn delete_segment(&mut self, segment_id: LineSegmentId) -> Result<LineSegment, ModelError> {
-        if self
-            .lines
-            .values()
-            .any(|line| line.segments.iter().any(|seg| seg.segment_id == segment_id))
-        {
-            return Err(ModelError::ExternalReferenced);
-        }
-        if self
-            .template_trains
-            .values()
-            .any(|train| train.contains_segment(segment_id))
-        {
-            return Err(ModelError::ExternalReferenced);
-        }
-
+        self.ensure_not_referenced(crate::identity::ObjectId::from(segment_id))?;
         self.segments
             .shift_remove(&segment_id)
             .ok_or(ModelError::ObjectNotFound)
@@ -155,7 +141,7 @@ mod tests {
 
     #[test]
     fn test_add_and_delete_segment() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let start_station = StationId::new(WeaverailId::new(10));
         let end_station = StationId::new(WeaverailId::new(11));
         let segment_id = LineSegmentId::new(WeaverailId::new(1));
@@ -176,7 +162,7 @@ mod tests {
 
     #[test]
     fn test_duplicate_segment_id_error() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let start_station = StationId::new(WeaverailId::new(10));
         let end_station = StationId::new(WeaverailId::new(11));
         let segment_id = LineSegmentId::new(WeaverailId::new(1));
@@ -195,7 +181,7 @@ mod tests {
 
     #[test]
     fn test_delete_nonexistent_segment() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let segment_id = LineSegmentId::new(WeaverailId::new(1));
 
         let result = root.delete_segment(segment_id);
@@ -219,7 +205,7 @@ mod tests {
 
     #[test]
     fn test_validate_segment() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let start_station = StationId::new(WeaverailId::new(10));
         let end_station = StationId::new(WeaverailId::new(11));
         let segment_id = LineSegmentId::new(WeaverailId::new(1));
@@ -254,7 +240,7 @@ mod tests {
 
     #[test]
     fn test_delete_segment_referenced_by_line_is_rejected() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let start_station = StationId::new(WeaverailId::new(10));
         let end_station = StationId::new(WeaverailId::new(11));
         let segment_id = LineSegmentId::new(WeaverailId::new(1));

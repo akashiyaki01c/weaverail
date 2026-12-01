@@ -3,7 +3,7 @@ use weaverail_model::{
     error::ModelError,
     model::*,
     result_weft::{
-        NodeType, ResultWeftTime, ResultWeftTrain, StopType as WeftStopType, WeftTempObj,
+        NodeType, ResultWeftTime, ResultWeftTrain, WeftStopType, WeftTempObj,
     },
 };
 
@@ -26,17 +26,17 @@ impl LookupNodeKey {
 
 /// 最適化済みノードと計算済み時刻を列車ごとの駅時刻結果へ変換する。
 pub fn get_time_result_diff(
-    diagram_root: &DiagramRoot,
+    project: &WeaverailProject,
     timetable_id: TimetableId,
     obj: &WeftTempObj,
     times: &[Time],
 ) -> Result<Vec<ResultWeftTrain>, ModelError> {
-    let _timetable = diagram_root
-        .timetables
+    let _timetable = project
+        .railway.timetables
         .get(&timetable_id)
         .ok_or(ModelError::ObjectNotFound)?;
-    let trains: Vec<&Train> = diagram_root
-        .trains
+    let trains: Vec<&Train> = project
+        .railway.trains
         .values()
         .filter(|train| train.timetable_id == timetable_id)
         .collect();
@@ -55,7 +55,7 @@ pub fn get_time_result_diff(
             train_id: train.id,
             times: vec![],
         };
-        for station_id in diagram_root.get_train_stations(train)? {
+        for station_id in project.railway.get_train_stations(train)? {
             let arrival_node =
                 node_map.get(&LookupNodeKey::new(train.id, station_id, NodeType::Arrival));
             let departure_node = node_map.get(&LookupNodeKey::new(

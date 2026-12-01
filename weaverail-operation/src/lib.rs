@@ -1,6 +1,6 @@
 //! `weaverail-model` のデータを扱うためのドメイン操作層。
 //!
-//! このクレートは「モデルそのもの」ではなく、`DiagramRoot` を入力にして
+//! このクレートは「モデルそのもの」ではなく、`WeaverailProject` を入力にして
 //! 追加・削除・検証・検索を行う操作を集約する役割を持つ。
 //! すべての公開 API は、状態を持つルートを受け取り、結果を返す
 //! ことを前提としているため、数学的な純粋関数というよりも
@@ -17,6 +17,7 @@ pub mod timetable;
 pub mod track;
 pub mod train;
 pub mod train_type;
+pub mod validation;
 
 pub use diagram_view_settings::validate_diagram_view_settings;
 pub use line::{
@@ -35,6 +36,10 @@ pub use timetable::{add_timetable, delete_timetable, validate_timetable};
 pub use track::{add_track, delete_track, station_of_track, validate_track};
 pub use train::{add_train, delete_train, get_train_segment, get_train_stations, validate_train};
 pub use train_type::{add_train_type, delete_train_type, find_train_type_by_name};
+pub use validation::{
+    standard_rules, validate_project, validate_scope, Diagnostic, DiagnosticLevel, ValidationReport,
+    ValidationRule, ValidationScope, Validator,
+};
 
 #[cfg(test)]
 mod tests {
@@ -52,11 +57,11 @@ mod tests {
         manager.execute(Box::new(crate::command::station::AddStationCommand::new(
             station.clone(),
         )));
-        assert_eq!(manager.root.stations.len(), 1);
+        assert_eq!(manager.project.railway.stations.len(), 1);
 
         let result = manager.undo();
         assert!(result.is_some());
         assert!(result.unwrap().is_ok());
-        assert!(manager.root.stations.is_empty());
+        assert!(manager.project.railway.stations.is_empty());
     }
 }

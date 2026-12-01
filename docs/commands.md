@@ -55,7 +55,7 @@
 - DeleteTemplateTrain (テンプレート列車を削除する)
 - RenameTemplateTrain (テンプレート列車名を変更する)
 - **PushBackTemplateTrainSegment** (テンプレート列車の末尾に走行区間を追加する)
-- PushFrontTemplateTrainSegment (テンプレート列車の先頭に走行区間を追加する)
+- **PushFrontTemplateTrainSegment** (テンプレート列車の先頭に走行区間を追加する)
 - PopBackTemplateTrainSegment (テンプレート列車の末尾の走行区間を削除する)
 - PopFrontTemplateTrainSegment (テンプレート列車の先頭の走行区間を削除する)
 - ReplaceTemplateTrainSegment (テンプレート列車の走行区間を置換する)
@@ -65,6 +65,7 @@
 - **AddTimetable** (時刻表を追加する)
 - DeleteTimetable (時刻表を削除する)
 - RenameTimetable (時刻表名を変更する)
+- **SetTrainOrderCommand** (列車順序と TemplateSegments を更新する)
 - ChangeTrainOrder (列車順序を変更する)
 
 ## 列車系

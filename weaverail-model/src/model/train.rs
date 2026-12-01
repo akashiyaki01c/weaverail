@@ -10,7 +10,7 @@ use crate::path::Heddle;
 use crate::{
     error::ModelError,
     model::{
-        DiagramRoot, ExtensionProperty, PropertiableObject,
+        RailwayData, ExtensionProperty, PropertiableObject,
         station::{Station, StationId},
         template_train::{TemplateTrain, TemplateTrainId, TemplateTrainSegment},
         time::Time,
@@ -19,10 +19,11 @@ use crate::{
     weaverail_id,
 };
 
-weaverail_id!(TrainId, "TRA_");
+weaverail_id!(TrainId, "TRA_", Train);
 
 /// Weaverail上の1つの「列車」を表す
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -58,7 +59,7 @@ impl Train {
 
     /// 時刻表を取得する関数
     /// 計算量は `O(1)`
-    pub fn timetable<'a>(&self, root: &'a DiagramRoot) -> Result<&'a Timetable, ModelError> {
+    pub fn timetable<'a>(&self, root: &'a RailwayData) -> Result<&'a Timetable, ModelError> {
         root.timetables
             .get(&self.timetable_id)
             .ok_or(ModelError::ObjectNotFound)
@@ -71,7 +72,7 @@ impl Train {
             .any(|seg| seg.template_train_id == template_train_id)
     }
 }
-impl DiagramRoot {
+impl RailwayData {
     /// 列車を追加する関数
     /// 計算オーダは `O(1)`
     /// 既に同一IDの列車が存在している場合はエラーを返す
@@ -173,6 +174,7 @@ impl PropertiableObject for Train {
 
 /// Weaverail上のテンプレート列車への部分参照
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -195,7 +197,7 @@ impl TemplateSegment {
     /// 計算量は `O(1)`
     pub fn template_train<'a>(
         &self,
-        root: &'a DiagramRoot,
+        root: &'a RailwayData,
     ) -> Result<&'a TemplateTrain, ModelError> {
         root.template_trains
             .get(&self.template_train_id)
@@ -203,14 +205,14 @@ impl TemplateSegment {
     }
     /// 開始駅を取得する関数
     /// 計算量は `O(1)`
-    pub fn start_station<'a>(&self, root: &'a DiagramRoot) -> Result<&'a Station, ModelError> {
+    pub fn start_station<'a>(&self, root: &'a RailwayData) -> Result<&'a Station, ModelError> {
         root.stations
             .get(&self.start_station_id)
             .ok_or(ModelError::ObjectNotFound)
     }
     /// 終了駅を取得する関数
     /// 計算量は `O(1)`
-    pub fn end_station<'a>(&self, root: &'a DiagramRoot) -> Result<&'a Station, ModelError> {
+    pub fn end_station<'a>(&self, root: &'a RailwayData) -> Result<&'a Station, ModelError> {
         root.stations
             .get(&self.end_station_id)
             .ok_or(ModelError::ObjectNotFound)
@@ -236,10 +238,10 @@ mod tests {
         assert_eq!(train.properties, ExtensionProperty::new());
     }
 
-    /// DiagramRoot に Train を追加・削除できることをテスト
+    /// RailwayData に Train を追加・削除できることをテスト
     #[test]
     fn test_add_and_delete_train() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let train_id = TrainId::new(WeaverailId::new(1));
         let timetable_id = TimetableId::new(WeaverailId::new(1));
         let train = Train::new(train_id, timetable_id);
@@ -262,7 +264,7 @@ mod tests {
     /// 同一IDの Train を2つ追加しようとするとエラーになることをテスト
     #[test]
     fn test_duplicate_train_id_error() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let train_id = TrainId::new(WeaverailId::new(1));
         let timetable_id = TimetableId::new(WeaverailId::new(1));
         let train1 = Train::new(train_id, timetable_id);
@@ -280,7 +282,7 @@ mod tests {
     /// 存在しない Train ID を削除しようとするとエラーになることをテスト
     #[test]
     fn test_delete_nonexistent_train() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let train_id = TrainId::new(WeaverailId::new(1));
 
         let result = root.delete_train(train_id);
@@ -365,7 +367,7 @@ mod tests {
     /// 複数の Train を追加・管理できることをテスト
     #[test]
     fn test_multiple_trains() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let timetable_id = TimetableId::new(WeaverailId::new(1));
         let mut train_ids = Vec::new();
 

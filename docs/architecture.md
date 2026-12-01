@@ -42,10 +42,9 @@ graph TD
 	Tauri --> WeaverailOperation
 	Tauri --> WeftRail
 	Tauri --> WarpRail
+	Tauri --> WeaverailIO
 	Tauri --> WeaverailModel
 	WeaverailOperation --> WeaverailModel
-	WeaverailOperation --> WeftRail
-	WeaverailOperation --> WarpRail
 	WeaverailModel --> WeaverailObject
 	WarpRail --> WeaverailModel
 	WeftRail --> WeaverailModel
@@ -84,3 +83,18 @@ graph TD
 	Weaverailで用いる拡張機能を定義するパッケージ
 - @weaverail/types
 	Weaverailで用いるデータ構造を定義するパッケージ
+
+## 正規データモデル
+
+`weaverail-model` の唯一の正規データ構造は `WeaverailProject` である。
+`WeaverailProject` は `metadata` / `railway` / `views` / `id_issuer` / `version` / `properties` を保持し、
+駅・番線・路線・列車などのドメインデータは `railway: RailwayData` に、ダイヤグラム表示設定は
+`views: Views` の `diagram_views` に分離されている。
+
+`CommandManager` は `project: WeaverailProject` を一つだけ保持し、Tauri コマンドとスクリプトからの
+変更はすべて Command としてこのプロジェクトへ適用される。公開 IPC は `get_project` / `getProject()`
+であり、旧来のルート取得用 IPC 名は廃止されている。
+
+`weft-rail` と `warp-rail` は `&WeaverailProject` を読み取って計算結果を返す。列車順序の計算は
+`weft-rail::shuutle::plan_train_order` が更新計画だけを返し、実際のモデル変更は
+`weaverail-operation::SetTrainOrderCommand` が行う。

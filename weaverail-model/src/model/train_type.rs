@@ -8,14 +8,15 @@ use serde::{Deserialize, Serialize};
 use crate::path::Heddle;
 use crate::{
     error::ModelError,
-    model::{DiagramRoot, ExtensionProperty, PropertiableObject},
+    model::{RailwayData, ExtensionProperty, PropertiableObject},
     weaverail_id,
 };
 
-weaverail_id!(TrainTypeId, "TYP_");
+weaverail_id!(TrainTypeId, "TYP_", TrainType);
 
 /// Weaverail上の1つの「列車種別」を表す構造体
 #[derive(
+    weaverail_object::DnaObjectable,
     weaverail_object::RnaObjectable,
     ts_rs::TS,
     Clone,
@@ -43,7 +44,7 @@ impl TrainType {
     }
 }
 
-impl DiagramRoot {
+impl RailwayData {
     /// 列車種別を追加する関数
     /// 既に同一IDの列車種別が存在している場合はエラーを返す
     pub fn add_train_type(&mut self, train_type: TrainType) -> Result<(), ModelError> {
@@ -57,21 +58,14 @@ impl DiagramRoot {
     }
 
     /// 列車種別を削除する関数
-    /// 計算オーダは `O(template_trains.len)`
+    /// 計算オーダは `O(references scan)`
     /// 指定IDの列車種別が存在しない場合はエラーを返す
-    /// テンプレート列車から讃匠されている場合はエラーを返す
+    /// 他オブジェクトから参照されている場合はエラーを返す
     pub fn delete_train_type(
         &mut self,
         train_type_id: TrainTypeId,
     ) -> Result<TrainType, ModelError> {
-        if self
-            .template_trains
-            .values()
-            .any(|train| train.train_type_id == train_type_id)
-        {
-            return Err(ModelError::ExternalReferenced);
-        }
-
+        self.ensure_not_referenced(crate::identity::ObjectId::from(train_type_id))?;
         self.train_types
             .shift_remove(&train_type_id)
             .ok_or(ModelError::ObjectNotFound)
@@ -134,7 +128,7 @@ mod tests {
 
     #[test]
     fn test_add_and_delete_train_type() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let train_type_id = TrainTypeId::new(WeaverailId::new(1));
         let train_type = TrainType::new(train_type_id, "普通");
 
@@ -148,7 +142,7 @@ mod tests {
 
     #[test]
     fn test_duplicate_train_type_id_error() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let train_type_id = TrainTypeId::new(WeaverailId::new(1));
 
         root.add_train_type(TrainType::new(train_type_id, "普通"))
@@ -159,14 +153,14 @@ mod tests {
 
     #[test]
     fn test_delete_nonexistent_train_type() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let result = root.delete_train_type(TrainTypeId::new(WeaverailId::new(1)));
         assert_eq!(result.unwrap_err(), ModelError::ObjectNotFound);
     }
 
     #[test]
     fn test_find_train_type_by_name() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         root.add_train_type(TrainType::new(
             TrainTypeId::new(WeaverailId::new(1)),
             "普通",
@@ -184,7 +178,7 @@ mod tests {
 
     #[test]
     fn test_validate_train_type() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let train_type_id = TrainTypeId::new(WeaverailId::new(1));
         root.add_train_type(TrainType::new(train_type_id, "普通"))
             .unwrap();
@@ -213,7 +207,7 @@ mod tests {
 
     #[test]
     fn test_delete_train_type_referenced_by_template_train_is_rejected() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let station_id = StationId::new(WeaverailId::new(1));
         let track_id = TrackId::new(WeaverailId::new(2));
         let train_type_id = TrainTypeId::new(WeaverailId::new(3));
@@ -245,7 +239,7 @@ mod tests {
 
     #[test]
     fn test_multiple_train_types() {
-        let mut root = DiagramRoot::default();
+        let mut root = RailwayData::default();
         let mut ids = Vec::new();
         for i in 1..=3 {
             let train_type_id = TrainTypeId::new(WeaverailId::new(i));

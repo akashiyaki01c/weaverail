@@ -10,7 +10,7 @@ use smallvec::SmallVec;
 use weaverail_model::{
     error::ModelError,
     model::*,
-    result_weft::{NodeId, NodeType, StopType as WeftStopType, WeftNode},
+    result_weft::{NodeId, NodeType, WeftStopType, WeftNode},
 };
 
 type NodeKey = (TrainId, LineSegmentId, NodeType);
@@ -41,16 +41,16 @@ impl NumberIssuer {
 /// 返却値は共有ルートノードと列車ごとの発着ノードで構成される。対象時刻表
 /// や列車が参照するテンプレート列車がない場合は [`ModelError`] を返す。
 pub fn make_node(
-    root: &DiagramRoot,
+    root: &WeaverailProject,
     timetable_id: TimetableId,
 ) -> Result<(WeftNode, HashMap<TrainId, Vec<WeftNode>>), ModelError> {
     let mut number_issuer = NumberIssuer::new();
     let timetable = root
-        .timetables
+        .railway.timetables
         .get(&timetable_id)
         .ok_or(ModelError::ObjectNotFound)?;
     let trains: Vec<&Train> = root
-        .trains
+        .railway.trains
         .values()
         .filter(|train| train.timetable_id == timetable_id)
         .collect();
@@ -66,7 +66,7 @@ pub fn make_node(
     };
 
     // 列車の生時刻の取得
-    for train in root.trains.values().filter(|train| trains.contains(train)) {
+    for train in root.railway.trains.values().filter(|train| trains.contains(train)) {
         let nodes = make_train_node(root, train, &mut root_node, &mut number_issuer)?;
         result.insert(train.id, nodes);
     }
@@ -112,7 +112,7 @@ pub fn get_node_by_nodeid<'a>(
 /// 1つの列車時刻のノードを生成する関数
 /// 計算オーダは `O(segment.length)`
 fn make_train_node(
-    diagram_root: &DiagramRoot,
+    project: &WeaverailProject,
     train: &Train,
     root_node: &mut WeftNode,
     issuer: &mut NumberIssuer,
@@ -121,8 +121,8 @@ fn make_train_node(
     let root_node_id = root_node.node_id;
     let mut before_node: &mut WeftNode = root_node;
     for template_segment in &train.template_segments {
-        let template_train = diagram_root
-            .template_trains
+        let template_train = project
+            .railway.template_trains
             .get(&template_segment.template_train_id)
             .ok_or(ModelError::ObjectNotFound)?;
         for (start, template_segment, end) in template_train.get_filtered_segment_iter(

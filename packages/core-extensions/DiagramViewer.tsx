@@ -60,12 +60,12 @@ function DiagramViewer({ viewSettings }: ViewerProps) {
 
   useEffect(() => {
     (async () => {
-      const root = await manager.api.data.getRoot();
-      console.log(root);
-      const timetableId = Object.keys(root.timetables)[0];
+      const project = await manager.api.data.getProject();
+      console.log(project);
+      const timetableId = Object.keys(project.railway.timetables)[0];
       setTimetableId(timetableId);
 
-      const diagramViewSettingsId = Object.keys(root.diagram_view_settings)[0];
+      const diagramViewSettingsId = Object.keys(project.views.diagram_views)[0];
       setDiagramViewSettingsId(diagramViewSettingsId);
       setSvg(
         await manager.api.data.getSvg(

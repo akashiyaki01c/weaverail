@@ -2,198 +2,215 @@ use std::path::{Path, PathBuf};
 
 use indexmap::IndexMap;
 use ron::ser::PrettyConfig;
-use weaverail_model::{metadata::Metadata, model::*};
+use weaverail_model::{
+    error::ModelError,
+    model::{
+        DiagramViewSettingsId, Line, LineId, LineSegment, LineSegmentId, Station, StationId,
+        TemplateTrain, TemplateTrainId, Timetable, TimetableId, Track, TrackId, Train, TrainId,
+        TrainType, TrainTypeId,
+    },
+    project::WeaverailProject,
+};
 
 use crate::{
-    WeaverailIoError,
-    directory::model::{DirectoryProject, RootFile},
+    ProjectFormatVersion, WeaverailIoError,
+    directory::model::{PathSettings, ProjectDirectory, ProjectHeader},
 };
 
 mod model;
 
-/// Weaverailプロジェクトファイルを読み込む関数
-pub fn read_file(path: &Path) -> Result<(DiagramRoot, Metadata), WeaverailIoError> {
-    let mut diagram_root = DiagramRoot::default();
-
-    let project_file: DirectoryProject =
-        ron::de::from_str(&std::fs::read_to_string(path.join("project.ron"))?)?;
-    let root_file: RootFile = ron::de::from_str(&std::fs::read_to_string(
-        path.join(project_file.path.root_path),
-    )?)?;
-    diagram_root.properties = root_file.properties;
-    diagram_root.id_issuer = root_file.id_issuer;
-    diagram_root.version = root_file.version;
-    let metadata = root_file.metadata;
-
-    let stations: IndexMap<StationId, Station> = ron::de::from_str(&std::fs::read_to_string(
-        path.join(project_file.path.stations_path),
-    )?)?;
-    diagram_root.stations = stations;
-
-    let tracks: IndexMap<TrackId, Track> = ron::de::from_str(&std::fs::read_to_string(
-        path.join(project_file.path.tracks_path),
-    )?)?;
-    diagram_root.tracks = tracks;
-
-    let segments: IndexMap<LineSegmentId, LineSegment> = ron::de::from_str(
-        &std::fs::read_to_string(path.join(project_file.path.segments_path))?,
-    )?;
-    diagram_root.segments = segments;
-
-    let train_types: IndexMap<TrainTypeId, TrainType> = ron::de::from_str(
-        &std::fs::read_to_string(path.join(project_file.path.train_types_path))?,
-    )?;
-    diagram_root.train_types = train_types;
-
-    let template_trains: IndexMap<TemplateTrainId, TemplateTrain> = ron::de::from_str(
-        &std::fs::read_to_string(path.join(project_file.path.template_trains_path))?,
-    )?;
-    diagram_root.template_trains = template_trains;
-
-    for timetable_path in project_file.path.timetables_path {
-        let timetable: Timetable =
-            ron::de::from_str(&std::fs::read_to_string(path.join(timetable_path))?)?;
-        diagram_root.timetables.insert(timetable.id, timetable);
-    }
-
-    for train_path in project_file.path.trains_path {
-        let trains: Vec<Train> =
-            ron::de::from_str(&std::fs::read_to_string(path.join(train_path))?)?;
-        for train in trains {
-            diagram_root.trains.insert(train.id, train);
-        }
-    }
-
-    Ok((diagram_root, metadata))
-}
-
-/// Weaverailプロジェクトファイルを書き込む関数
-pub fn write_file(
-    path: &PathBuf,
-    root: &DiagramRoot,
-    metadata: &Metadata,
-) -> Result<(), WeaverailIoError> {
-    if !std::fs::exists(path)? {
-        std::fs::create_dir(path)?;
-    }
-
-    let _ = &root.validate()?;
-    let pretty_config = PrettyConfig::new()
+fn pretty_config() -> PrettyConfig {
+    PrettyConfig::new()
         .new_line("\n")
         .indentor("\t")
         .number_suffixes(true)
         .escape_strings(true)
-        .struct_names(true);
+        .struct_names(true)
+}
 
-    let mut project = DirectoryProject::default();
-    for timetable in root.timetables.keys() {
-        project.path.timetables_path.push(
-            PathBuf::from("model")
-                .join("timetables")
-                .join(format!("{}.ron", timetable.to_string())),
-        );
-    }
-    for timetable in root.timetables.keys() {
-        project.path.trains_path.push(
-            PathBuf::from("model")
-                .join("trains")
-                .join(format!("{}.ron", timetable.to_string())),
-        );
-    }
-    std::fs::write(
-        path.join("project.ron"),
-        ron::ser::to_string_pretty(&project, pretty_config.clone())
-            .map_err(WeaverailIoError::RonSerializeError)?,
-    )
-    .map_err(WeaverailIoError::Io)?;
+fn read_ron<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, WeaverailIoError> {
+    let text = std::fs::read_to_string(path)?;
+    Ok(ron::de::from_str(&text)?)
+}
 
-    if !std::fs::exists(path.join("model"))? {
-        std::fs::create_dir(path.join("model"))?;
+fn write_ron<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), WeaverailIoError> {
+    if let Some(parent) = path.parent() {
+        if !parent.exists() {
+            std::fs::create_dir_all(parent)?;
+        }
     }
+    let text = ron::ser::to_string_pretty(value, pretty_config())?;
+    std::fs::write(path, text)?;
+    Ok(())
+}
 
-    let root_file = RootFile {
-        properties: root.properties.clone(),
-        id_issuer: root.id_issuer.clone(),
-        version: root.version,
-        metadata: metadata.clone(),
+fn read_collection_dir<T, K>(dir: &Path) -> Result<IndexMap<K, T>, WeaverailIoError>
+where
+    T: serde::de::DeserializeOwned + HasId<K>,
+    K: serde::de::DeserializeOwned + Eq + std::hash::Hash,
+{
+    let mut result = IndexMap::new();
+    if !dir.exists() {
+        return Ok(result);
+    }
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("ron") {
+            continue;
+        }
+        let value: T = read_ron(&path)?;
+        result.insert(value.id(), value);
+    }
+    Ok(result)
+}
+
+trait HasId<K> {
+    fn id(&self) -> K;
+}
+
+/// ディレクトリ形式から WeaverailProject を読み込む。
+pub fn read_file(path: &Path) -> Result<WeaverailProject, WeaverailIoError> {
+    let directory: ProjectDirectory = read_ron(&path.join("project.ron"))?;
+    if directory.format_version != ProjectFormatVersion::V01 as u32 {
+        return Err(WeaverailIoError::UnsupportedFormatVersion);
+    }
+    let paths = directory.path;
+    let header = directory.header;
+
+    let mut project = WeaverailProject {
+        metadata: header.metadata,
+        id_issuer: header.id_issuer,
+        version: header.version,
+        properties: header.properties,
+        ..Default::default()
     };
-    std::fs::write(
-        path.join(project.path.root_path),
-        ron::ser::to_string_pretty(&root_file, pretty_config.clone())?,
-    )?;
 
-    std::fs::write(
-        path.join(project.path.stations_path),
-        ron::ser::to_string_pretty(&root.stations, pretty_config.clone())?,
-    )?;
-    std::fs::write(
-        path.join(project.path.tracks_path),
-        ron::ser::to_string_pretty(&root.tracks, pretty_config.clone())?,
-    )?;
-    std::fs::write(
-        path.join(project.path.segments_path),
-        ron::ser::to_string_pretty(&root.segments, pretty_config.clone())?,
-    )?;
-    std::fs::write(
-        path.join(project.path.lines_path),
-        ron::ser::to_string_pretty(&root.lines, pretty_config.clone())?,
-    )?;
-    std::fs::write(
-        path.join(project.path.train_types_path),
-        ron::ser::to_string_pretty(&root.train_types, pretty_config.clone())?,
-    )?;
-    std::fs::write(
-        path.join(project.path.template_trains_path),
-        ron::ser::to_string_pretty(&root.template_trains, pretty_config.clone())?,
-    )?;
-    if !std::fs::exists(path.join("model").join("timetables"))? {
-        std::fs::create_dir(path.join("model").join("timetables"))?;
-    }
-    for timetable in root.timetables.keys() {
-        std::fs::write(
-            path.join("model")
-                .join("timetables")
-                .join(PathBuf::from(format!("{}.ron", timetable.to_string()))),
-            ron::ser::to_string_pretty(
-                &root.timetables.get(timetable).unwrap(),
-                pretty_config.clone(),
-            )?,
-        )?;
+    project.railway.stations = read_ron(&path.join(paths.stations_path))?;
+    project.railway.tracks = read_ron(&path.join(paths.tracks_path))?;
+    project.railway.segments = read_ron(&path.join(paths.segments_path))?;
+    project.railway.lines = read_ron(&path.join(paths.lines_path))?;
+    project.railway.train_types = read_ron(&path.join(paths.train_types_path))?;
+    project.railway.template_trains = read_ron(&path.join(paths.template_trains_path))?;
+    project.railway.timetables =
+        read_collection_dir::<Timetable, TimetableId>(&path.join(paths.timetables_dir))?;
+
+    let trains_dir = path.join(paths.trains_dir);
+    if trains_dir.exists() {
+        for entry in std::fs::read_dir(trains_dir)? {
+            let entry = entry?;
+            let file_path = entry.path();
+            if file_path.extension().and_then(|ext| ext.to_str()) != Some("ron") {
+                continue;
+            }
+            let trains: Vec<Train> = read_ron(&file_path)?;
+            for train in trains {
+                project.railway.trains.insert(train.id, train);
+            }
+        }
     }
 
-    if !std::fs::exists(path.join("model").join("trains"))? {
-        std::fs::create_dir(path.join("model").join("trains"))?;
+    project.views.diagram_views = read_ron(&path.join(paths.diagram_views_path))?;
+    let report = weaverail_operation::validate_project(&project);
+    if !report.is_ok() {
+        project.validate()?;
     }
-    for timetable in root.timetables.keys() {
-        std::fs::write(
-            path.join("model")
-                .join("trains")
-                .join(PathBuf::from(format!("{}.ron", timetable.to_string()))),
-            ron::ser::to_string_pretty(
-                &root
-                    .trains
-                    .values()
-                    .filter(|train| train.timetable_id == *timetable)
-                    .collect::<Vec<_>>(),
-                pretty_config.clone(),
-            )?,
-        )?;
+
+    Ok(project)
+}
+
+/// WeaverailProject をディレクトリ形式で書き出す。
+pub fn write_file(path: &PathBuf, project: &WeaverailProject) -> Result<(), WeaverailIoError> {
+    let report = weaverail_operation::validate_project(project);
+    if !report.is_ok() {
+        project.validate()?;
+    }
+
+    let paths = PathSettings::default();
+    let directory = ProjectDirectory {
+        format_version: ProjectFormatVersion::V01 as u32,
+        header: ProjectHeader {
+            metadata: project.metadata.clone(),
+            id_issuer: project.id_issuer.clone(),
+            version: project.version,
+            properties: project.properties.clone(),
+        },
+        path: paths.clone(),
+    };
+    write_ron(&path.join("project.ron"), &directory)?;
+
+    write_ron(&path.join(paths.stations_path), &project.railway.stations)?;
+    write_ron(&path.join(paths.tracks_path), &project.railway.tracks)?;
+    write_ron(&path.join(paths.segments_path), &project.railway.segments)?;
+    write_ron(&path.join(paths.lines_path), &project.railway.lines)?;
+    write_ron(
+        &path.join(paths.train_types_path),
+        &project.railway.train_types,
+    )?;
+    write_ron(
+        &path.join(paths.template_trains_path),
+        &project.railway.template_trains,
+    )?;
+    write_ron(
+        &path.join(paths.diagram_views_path),
+        &project.views.diagram_views,
+    )?;
+
+    for (id, timetable) in &project.railway.timetables {
+        let file_name = format!("{}.ron", id);
+        write_ron(&path.join(&paths.timetables_dir).join(file_name), timetable)?;
+    }
+
+    for timetable_id in project.railway.timetables.keys() {
+        let trains: Vec<&Train> = project
+            .railway
+            .trains
+            .values()
+            .filter(|train| train.timetable_id == *timetable_id)
+            .collect();
+        let file_name = format!("{}.ron", timetable_id);
+        write_ron(&path.join(&paths.trains_dir).join(file_name), &trains)?;
     }
 
     Ok(())
 }
 
-#[test]
-fn write_read() {
-    let test_data = weaverail_testdata::diagram_root::get_test_data();
-    let start = std::time::Instant::now();
-    let path = PathBuf::from("./test.wvd");
-    let result = write_file(&path, &test_data.root, &test_data.metadata);
-    println!("{:?}", result);
-    let duration = start.elapsed();
-    println!("write_time: {}us", duration.as_micros());
-    let start = std::time::Instant::now();
-    let _data = read_file(&path);
-    let duration = start.elapsed();
-    println!("read_time: {}us", duration.as_micros());
+impl HasId<TimetableId> for Timetable {
+    fn id(&self) -> TimetableId {
+        self.id
+    }
+}
+
+#[allow(dead_code)]
+fn _type_markers(
+    _: StationId,
+    _: TrackId,
+    _: LineSegmentId,
+    _: LineId,
+    _: TrainTypeId,
+    _: TemplateTrainId,
+    _: TrainId,
+    _: DiagramViewSettingsId,
+    _: Station,
+    _: Track,
+    _: LineSegment,
+    _: Line,
+    _: TrainType,
+    _: TemplateTrain,
+) -> Result<(), ModelError> {
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn write_read() {
+        let test_data = weaverail_testdata::project::get_test_data();
+        let path = PathBuf::from("./test.wvd");
+        write_file(&path, &test_data).unwrap();
+        let loaded = read_file(&path).unwrap();
+        assert_eq!(loaded, test_data);
+    }
 }

@@ -4,8 +4,20 @@ use serde::{Deserialize, Serialize};
 
 /// 時刻
 #[derive(
-    ts_rs::TS, Copy, Clone, PartialEq, Default, Serialize, Deserialize, Eq, PartialOrd, Ord, Hash,
+    weaverail_object::DnaObjectable,
+    ts_rs::TS,
+    Copy,
+    Clone,
+    PartialEq,
+    Default,
+    Serialize,
+    Deserialize,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
 )]
+#[dna(name = "total_second", type_name = "u32")]
 pub struct Time(u32);
 
 impl Time {

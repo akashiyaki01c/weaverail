@@ -7,7 +7,7 @@
 use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 use weaverail_model::error::ModelError;
-use weaverail_model::result_weft::StopType as WeftStopType;
+use weaverail_model::result_weft::WeftStopType;
 use weaverail_model::{
     model::*,
     result_weft::{LookupNodeKey, NodeId, NodeType, WeftNode, WeftTempObj},
@@ -34,14 +34,14 @@ impl NumberIssuer {
 ///
 /// [`crate::make_node::make_node`] と同じグラフを、連続配列を持つ
 /// [`WeftTempObj`] として構築する。
-pub fn make_node(root: &DiagramRoot, timetable_id: TimetableId) -> Result<WeftTempObj, ModelError> {
+pub fn make_node(root: &WeaverailProject, timetable_id: TimetableId) -> Result<WeftTempObj, ModelError> {
     let mut number_issuer = NumberIssuer::new();
     let timetable = root
-        .timetables
+        .railway.timetables
         .get(&timetable_id)
         .ok_or(ModelError::ObjectNotFound)?;
     let trains: Vec<&Train> = root
-        .trains
+        .railway.trains
         .values()
         .filter(|train| train.timetable_id == timetable_id)
         .collect();
@@ -86,7 +86,7 @@ pub fn make_node(root: &DiagramRoot, timetable_id: TimetableId) -> Result<WeftTe
 
 /// 1つの列車の時刻ノードを生成する関数
 fn add_train_node(
-    diagram_root: &DiagramRoot,
+    project: &WeaverailProject,
     train: &Train,
     issuer: &mut NumberIssuer,
     tmp_obj: &mut WeftTempObj,
@@ -99,8 +99,8 @@ fn add_train_node(
         .node_id;
 
     for template_segment in &train.template_segments {
-        let template_train = diagram_root
-            .template_trains
+        let template_train = project
+            .railway.template_trains
             .get(&template_segment.template_train_id)
             .ok_or(ModelError::ObjectNotFound)?;
         for (start, template_segment, end) in template_train.get_filtered_segment_iter(
