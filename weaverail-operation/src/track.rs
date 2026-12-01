@@ -17,10 +17,15 @@ pub fn delete_track(root: &mut WeaverailProject, track_id: TrackId) -> Result<Tr
 
 /// 番線が参照している駅・ID 情報が整合しているか検証する。
 pub fn validate_track(root: &WeaverailProject, track_id: TrackId) -> Result<(), ModelError> {
-    let report = crate::validation::Validator::with_default_rules().validate(root);
+    let report = crate::validation::Validator::with_default_rules().validate_scope(
+        root,
+        crate::validation::ValidationScope::Object(weaverail_model::identity::ObjectId::from(track_id)),
+    );
     let prefix = format!("railway.tracks[{track_id}]");
-    let has_error = report.errors().any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix)));
-    if has_error {
+    if report
+        .errors()
+        .any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix)))
+    {
         return Err(ModelError::ObjectNotFound);
     }
     root.railway

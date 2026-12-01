@@ -30,12 +30,18 @@ pub fn get_train_segment(
 
 /// 列車の参照整合性を検証する。
 pub fn validate_train(root: &WeaverailProject, train_id: TrainId) -> Result<(), ModelError> {
-    let report = crate::validation::Validator::with_default_rules().validate(root);
+        let report = crate::validation::Validator::with_default_rules().validate_scope(
+        root,
+        crate::validation::ValidationScope::Object(weaverail_model::identity::ObjectId::from(train_id)),
+    );
     let prefix = format!("railway.trains[{train_id}]");
     if report.errors().any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix))) {
         return Err(ModelError::ObjectNotFound);
     }
-    root.railway.trains.get(&train_id).ok_or(ModelError::ObjectNotFound)?;
+    root.railway
+        .trains
+        .get(&train_id)
+        .ok_or(ModelError::ObjectNotFound)?;
     Ok(())
 }
 

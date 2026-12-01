@@ -37,8 +37,8 @@ pub use track::{add_track, delete_track, station_of_track, validate_track};
 pub use train::{add_train, delete_train, get_train_segment, get_train_stations, validate_train};
 pub use train_type::{add_train_type, delete_train_type, find_train_type_by_name};
 pub use validation::{
-    standard_rules, validate_project, Diagnostic, DiagnosticLevel, ValidationReport, ValidationRule,
-    Validator,
+    standard_rules, validate_project, validate_scope, Diagnostic, DiagnosticLevel, ValidationReport,
+    ValidationRule, ValidationScope, Validator,
 };
 
 #[cfg(test)]

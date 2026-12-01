@@ -79,12 +79,18 @@ pub fn find_segment_by_name<'a>(
 ///
 /// 参照されている駅間が存在しない場合は `ModelError::ObjectNotFound` を返す。
 pub fn validate_line(root: &WeaverailProject, line_id: LineId) -> Result<(), ModelError> {
-    let report = crate::validation::Validator::with_default_rules().validate(root);
+        let report = crate::validation::Validator::with_default_rules().validate_scope(
+        root,
+        crate::validation::ValidationScope::Object(weaverail_model::identity::ObjectId::from(line_id)),
+    );
     let prefix = format!("railway.lines[{line_id}]");
     if report.errors().any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix))) {
         return Err(ModelError::ObjectNotFound);
     }
-    root.railway.lines.get(&line_id).ok_or(ModelError::ObjectNotFound)?;
+    root.railway
+        .lines
+        .get(&line_id)
+        .ok_or(ModelError::ObjectNotFound)?;
     Ok(())
 }
 
