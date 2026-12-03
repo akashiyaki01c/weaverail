@@ -10,6 +10,7 @@
 //! 3. `ripple` 列車時刻ノードの実際の時刻を計算する
 //! 4. `time_result` 有向グラフ上で算出した時刻を構造体に変換する
 
+pub mod headway;
 pub mod make_node;
 pub mod ripple;
 pub mod shuutle;

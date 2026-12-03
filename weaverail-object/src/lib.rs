@@ -429,10 +429,10 @@ pub fn derive_weaverail_rna(item: TokenStream) -> TokenStream {
                             Self::#v_ident => Err(crate::model::RnaError::FieldNotFound(key.to_string())),
                         });
                         stack_count_arms.push(quote! {
-                            Self::#v_ident => 0
+                            Self::#v_ident => 0,
                         });
                         heap_count_arms.push(quote! {
-                            Self::#v_ident => 0
+                            Self::#v_ident => 0,
                         });
                     }
                 }

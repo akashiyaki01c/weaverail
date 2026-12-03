@@ -81,6 +81,31 @@ impl_rna_obj!(i128, I128);
 impl_rna_obj!(f32, F32);
 impl_rna_obj!(f64, F64);
 
+impl<T: RnaObject> RnaObject for Option<T> {
+    fn to_heddle(&self) -> Option<Heddle> {
+        match self {
+            Some(value) => value.to_heddle(),
+            None => Some(Heddle::Null),
+        }
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+impl<T> TryFrom<Heddle> for Option<T>
+where
+    T: TryFrom<Heddle, Error = RnaError>,
+{
+    type Error = RnaError;
+
+    fn try_from(value: Heddle) -> Result<Self, Self::Error> {
+        match value {
+            Heddle::Null => Ok(None),
+            value => Ok(Some(T::try_from(value)?)),
+        }
+    }
+}
+
 impl<T: RnaObject + Copy> RnaObject for Cell<T> {
     fn to_heddle(&self) -> Option<Heddle> {
         self.get().to_heddle()

@@ -1,6 +1,7 @@
 //! Weaverail のドメインエンティティを定義するモジュール。
 
 pub mod diagram_view_settings;
+pub mod headway;
 pub mod id;
 pub mod line;
 pub mod line_segment;
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::path::Heddle;
 
 pub use diagram_view_settings::*;
+pub use headway::*;
 pub use line::*;
 pub use line_segment::*;
 pub use segment_train_order::*;

@@ -97,6 +97,16 @@ where
     }
 }
 
+impl<T> TotalSizable<Option<T>> for Option<T>
+where
+    T: TotalSizable<T>,
+{
+    fn get_heap_memory_size(&self) -> usize {
+        self.as_ref()
+            .map_or(0, |value| value.get_heap_memory_size())
+    }
+}
+
 impl<T> TotalSizable<Cell<T>> for Cell<T>
 where
     T: TotalSizable<T>,

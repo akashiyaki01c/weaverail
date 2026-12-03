@@ -132,3 +132,25 @@ DiagramViewSegment {
 
 `DiagramViewSettings` の集合は `Views.diagram_views` に保持される。`Views` は `RailwayData` の
 実体を所有せず、`SegmentRef` などを通じて `railway` 内のオブジェクトを参照する。
+
+## 運転時隔
+
+`RailwayData.headway` は `HeadwaySettings` を保持し、列車間の最小時隔を次の 3 段階で解決する。
+
+| 段階 | フィールド | 役割 |
+|---|---|---|
+| 固有値 | `station_rules: IndexMap<StationId, Vec<HeadwayRule>>` | 駅・条件ごとの時隔 |
+| 駅既定値 | `station_defaults: IndexMap<StationId, HeadwayValues>` | 駅ごとの既定時隔 |
+| 全体既定値 | `defaults: HeadwayValues` | プロジェクト全体の既定時隔 |
+
+`HeadwayRule` は時隔種別 (`HeadwayKind`)、停車 / 通過の組み合わせ (`StopPattern`)、
+前列車・次列車の駅間 ID と番線 ID を条件に持つ。`None` の条件はワイルドカードとして扱い、
+より多くの条件を指定したルールほど優先される。
+
+時隔種別は次のとおり。
+
+- 到着系(別番線): `ArrivalArrival` — 着々 / 着通 / 通着
+- 出発系(別番線): `DepartureDeparture` — 発々 / 発通 / 通発
+- 同一番線: `ArrivalDeparture` — 着発 / 着通 / 通発 / 通通
+- `Turnaround` — 折り返し時隔(モデルのみ、グラフ生成は保留)
+- `SingleTrack` — 単線時隔(モデルのみ、グラフ生成は保留)

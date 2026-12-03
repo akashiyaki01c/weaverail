@@ -69,19 +69,11 @@ impl HeadwayEdgeRule for SequenceHeadwayRule {
 }
 
 /// 既定の時隔エッジルールを返す
+///
+/// 駅ごとの到着・出発イベントを基準に、[`crate::headway::StationHeadwayRule`] が
+/// プロジェクトの [`HeadwaySettings`] を解決して時隔エッジを追加する。
 pub fn default_headway_rules() -> Vec<Box<dyn HeadwayEdgeRule>> {
-    vec![
-        Box::new(SequenceHeadwayRule::new(
-            "headway.departure_departure",
-            NodeType::Departure,
-            Time::new(0, 2, 0),
-        )),
-        Box::new(SequenceHeadwayRule::new(
-            "headway.arrival_arrival",
-            NodeType::Arrival,
-            Time::new(0, 2, 0),
-        )),
-    ]
+    vec![Box::new(crate::headway::StationHeadwayRule)]
 }
 
 /// 一意のIDを生成する簡易的な構造体
@@ -145,6 +137,7 @@ pub fn make_node_with_headway_rules(
             station_id: StationId::default(),
             train_id: TrainId::default(),
             segment_id: LineSegmentId::default(),
+            track_id: TrackId::default(),
             edges: SmallVec::new(),
             node_type: NodeType::Root,
             stop_type: WeftStopType::Pass,
@@ -200,7 +193,8 @@ fn add_train_node(
 
     for template_segment in &train.template_segments {
         let template_train = project
-            .railway.template_trains
+            .railway
+            .template_trains
             .get(&template_segment.template_train_id)
             .ok_or(ModelError::ObjectNotFound)?;
         for (start, template_segment, end) in template_train.get_filtered_segment_iter(
@@ -212,6 +206,7 @@ fn add_train_node(
                 station_id: start.station_id,
                 train_id: train.id,
                 segment_id: template_segment.segment_id,
+                track_id: start.track_id,
                 edges: SmallVec::new(),
                 node_type: NodeType::Departure,
                 stop_type: match start.stop_time {
@@ -250,6 +245,7 @@ fn add_train_node(
                 station_id: end.station_id,
                 train_id: train.id,
                 segment_id: template_segment.segment_id,
+                track_id: end.track_id,
                 edges: SmallVec::new(),
                 node_type: NodeType::Arrival,
                 stop_type: match end.stop_time {

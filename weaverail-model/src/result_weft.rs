@@ -2,7 +2,9 @@ use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
-use crate::model::{line_segment::LineSegmentId, station::StationId, time::Time, train::TrainId};
+use crate::model::{
+    line_segment::LineSegmentId, station::StationId, time::Time, track::TrackId, train::TrainId,
+};
 
 /// `weft-rail` による 1 列車分の時刻計算結果
 #[derive(ts_rs::TS, Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -68,6 +70,8 @@ pub struct WeftNode {
     pub train_id: TrainId,
     /// 対象の駅間 ID
     pub segment_id: LineSegmentId,
+    /// 対象の番線 ID
+    pub track_id: TrackId,
     /// 停車種別
     pub stop_type: WeftStopType,
     /// このノードから到達できるノードと、その移動に必要な時刻
