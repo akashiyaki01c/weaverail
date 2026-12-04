@@ -69,8 +69,8 @@ impl ValidationRule for DiagramViewSegmentExistsRule {
                 continue;
             }
             for (idx, seg) in view.segments.iter().enumerate() {
-                if let DiagramViewSegment::StationBetween { segment } = seg {
-                    if !project.railway.segments.contains_key(&segment.segment_id) {
+                if let DiagramViewSegment::StationBetween { segment } = seg
+                    && !project.railway.segments.contains_key(&segment.segment_id) {
                         report.push(
                             Diagnostic::error(
                                 self.id(),
@@ -85,7 +85,6 @@ impl ValidationRule for DiagramViewSegmentExistsRule {
                             )),
                         );
                     }
-                }
             }
         }
     }

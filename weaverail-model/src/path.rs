@@ -113,7 +113,7 @@ impl FromStr for ObjectPath {
 
         while !rest.is_empty() {
             if !rest.starts_with('.') && !rest.starts_with('[') {
-                let end = rest.find(|c| c == '.' || c == '[').unwrap_or(rest.len());
+                let end = rest.find(['.', '[']).unwrap_or(rest.len());
                 let name = &rest[..end];
                 if name.is_empty() {
                     return Err(PathError::Invalid(input.to_string()));
@@ -122,7 +122,7 @@ impl FromStr for ObjectPath {
                 rest = &rest[end..];
             } else if let Some(stripped) = rest.strip_prefix('.') {
                 let end = stripped
-                    .find(|c| c == '.' || c == '[')
+                    .find(['.', '['])
                     .unwrap_or(stripped.len());
                 let name = &stripped[..end];
                 if name.is_empty() {
