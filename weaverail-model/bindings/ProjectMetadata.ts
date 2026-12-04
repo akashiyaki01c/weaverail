@@ -2,6 +2,7 @@
 
 /**
  * プロジェクトに関する基本情報
+ * プロジェクトに関する基本情報。
  */
 export type ProjectMetadata = { 
 /**

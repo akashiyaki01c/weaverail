@@ -47,7 +47,7 @@ pub async fn debug_insert_train(
         (
             project
                 .railway
-                .find_template_train_by_name("神姫線下り-普通")
+                .find_template_train_by_name("神姫線下り-普通-基本Ｐ-湊川→姫路")
                 .ok_or(CommandError::TargetObjectNotFound)?
                 .id,
             project

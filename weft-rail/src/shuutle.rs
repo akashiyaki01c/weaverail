@@ -558,7 +558,7 @@ fn test() {
     let mut add_train = Train::new(TrainId(test_data.id_issuer.next()), timetable_id);
     add_train.template_segments = vec![TemplateSegment {
         template_train_id: test_data
-            .railway.find_template_train_by_name("神姫線下り-普通")
+            .railway.find_template_train_by_name("神姫線下り-普通-基本Ｐ-湊川→姫路")
             .unwrap()
             .id,
         start_station_id: test_data.railway.find_station_by_name("湊川").unwrap().id,

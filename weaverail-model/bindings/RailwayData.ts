@@ -55,7 +55,7 @@ timetables: { [key in TimetableId]: Timetable },
 /**
  * 列車の集合
  */
-trains: { [key in TrainId]: Train },
+trains: { [key in TrainId]: Train }, 
 /**
  * 運転時隔の既定値・駅別既定値・駅別固有値
  */
