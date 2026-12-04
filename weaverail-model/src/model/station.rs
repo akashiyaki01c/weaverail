@@ -34,6 +34,7 @@ pub struct Station {
     pub properties: ExtensionProperty,
 }
 impl Station {
+    /// 駅を作成する。
     pub fn new(id: StationId, name: &str) -> Self {
         Self {
             id,

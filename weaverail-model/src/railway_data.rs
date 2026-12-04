@@ -7,9 +7,9 @@ use crate::{
     error::ModelError,
     identity::{ObjectId, ObjectReference},
     model::{
-        Line, LineId, LineSegment, LineSegmentId,
-        Station, StationId, TemplateTrain, TemplateTrainId, Timetable, TimetableId, Track, TrackId,
-        Train, TrainId, TrainType, TrainTypeId,
+        HeadwaySettings, Line, LineId, LineSegment, LineSegmentId, Station, StationId,
+        TemplateTrain, TemplateTrainId, Timetable, TimetableId, Track, TrackId, Train, TrainId,
+        TrainType, TrainTypeId,
     },
 };
 
@@ -45,6 +45,9 @@ pub struct RailwayData {
     pub timetables: IndexMap<TimetableId, Timetable>,
     /// 列車の集合
     pub trains: IndexMap<TrainId, Train>,
+    /// 運転時隔の既定値・駅別既定値・駅別固有値
+    #[serde(default)]
+    pub headway: HeadwaySettings,
 }
 
 impl RailwayData {
@@ -73,6 +76,34 @@ impl RailwayData {
         }
         for id in self.trains.keys() {
             self.validate_train(*id)?;
+        }
+        self.validate_headway()?;
+        Ok(())
+    }
+
+    /// 運転時隔設定の参照先が存在するかを検証する。
+    pub fn validate_headway(&self) -> Result<(), ModelError> {
+        for station_id in self.headway.station_defaults.keys() {
+            self.stations.get(station_id).ok_or(ModelError::ObjectNotFound)?;
+        }
+        for (station_id, rules) in &self.headway.station_rules {
+            self.stations.get(station_id).ok_or(ModelError::ObjectNotFound)?;
+            for rule in rules {
+                for segment_id in [rule.preceding_segment_id, rule.following_segment_id]
+                    .into_iter()
+                    .flatten()
+                {
+                    self.segments
+                        .get(&segment_id)
+                        .ok_or(ModelError::ObjectNotFound)?;
+                }
+                for track_id in [rule.preceding_track_id, rule.following_track_id]
+                    .into_iter()
+                    .flatten()
+                {
+                    self.tracks.get(&track_id).ok_or(ModelError::ObjectNotFound)?;
+                }
+            }
         }
         Ok(())
     }
@@ -228,6 +259,7 @@ impl RailwayData {
 mod tests {
     use super::*;
     use crate::model::id::WeaverailId;
+    use crate::model::{HeadwayKind, HeadwayRule, StopPattern, time::Time};
 
     #[test]
     fn references_to_track_station() {
@@ -252,5 +284,61 @@ mod tests {
     #[test]
     fn validate_empty_data() {
         assert!(RailwayData::default().validate().is_ok());
+    }
+
+    #[test]
+    fn validate_headway_rejects_missing_station() {
+        let mut data = RailwayData::default();
+        let station_id = StationId::new(WeaverailId::new(1));
+        data.headway
+            .set_station_defaults(station_id, Default::default());
+
+        assert_eq!(data.validate_headway(), Err(ModelError::ObjectNotFound));
+    }
+
+    #[test]
+    fn validate_headway_accepts_existing_references() {
+        let mut data = RailwayData::default();
+        let station_id = StationId::new(WeaverailId::new(1));
+        let track_id = TrackId::new(WeaverailId::new(2));
+        let segment_id = LineSegmentId::new(WeaverailId::new(3));
+        data.stations.insert(
+            station_id,
+            Station {
+                id: station_id,
+                ..Default::default()
+            },
+        );
+        data.tracks.insert(
+            track_id,
+            Track {
+                id: track_id,
+                station_id,
+                ..Default::default()
+            },
+        );
+        data.segments.insert(
+            segment_id,
+            LineSegment {
+                id: segment_id,
+                start_station: station_id,
+                end_station: station_id,
+                ..Default::default()
+            },
+        );
+        data.headway.set_rule(
+            station_id,
+            HeadwayRule {
+                kind: HeadwayKind::ArrivalArrival,
+                stop_pattern: Some(StopPattern::StopStop),
+                preceding_segment_id: Some(segment_id),
+                following_segment_id: Some(segment_id),
+                preceding_track_id: Some(track_id),
+                following_track_id: Some(track_id),
+                interval: Time::new(0, 2, 0),
+            },
+        );
+
+        assert!(data.validate_headway().is_ok());
     }
 }

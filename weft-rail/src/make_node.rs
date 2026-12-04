@@ -1,22 +1,80 @@
 //! # make_node
 //!
-//! 列車時刻ノードを生成し、有向グラフを構築するモジュール
+//! 列車時刻ノードを生成し、有向グラフを構築するモジュール(`make_node`モジュールよりも最適化を行っている)
 //!
 //! グラフのデータ定義は、`weverail_model::result_weft`モジュールにある
 
-use std::{collections::HashMap, sync::LazyLock};
-
+use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
+use weaverail_model::error::ModelError;
+use weaverail_model::result_weft::WeftStopType;
 use weaverail_model::{
-    error::ModelError,
     model::*,
-    result_weft::{NodeId, NodeType, WeftStopType, WeftNode},
+    result_weft::{LookupNodeKey, NodeId, NodeType, WeftNode, WeftTempObj},
 };
 
-type NodeKey = (TrainId, LineSegmentId, NodeType);
+/// 時隔エッジ生成時の参照情報
+pub struct HeadwayContext<'a> {
+    /// 対象プロジェクト
+    pub project: &'a WeaverailProject,
+    /// 対象時刻表
+    pub timetable: &'a Timetable,
+}
 
-/// NULL値を表す
-static DUMMY_NODE: LazyLock<WeftNode> = LazyLock::new(WeftNode::default);
+/// 時隔エッジを追加するルール
+pub trait HeadwayEdgeRule: Send + Sync {
+    /// ルール ID
+    fn id(&self) -> &'static str;
+    /// 時隔エッジを追加する
+    fn apply(&self, ctx: &HeadwayContext<'_>, tmp_obj: &mut WeftTempObj) -> Result<(), ModelError>;
+}
+
+/// 同一方向の列車順序に基づく時隔エッジルール
+pub struct SequenceHeadwayRule {
+    id: &'static str,
+    node_type: NodeType,
+    interval: Time,
+}
+
+impl SequenceHeadwayRule {
+    /// 列車順序ベースの時隔エッジルールを作成する
+    pub const fn new(id: &'static str, node_type: NodeType, interval: Time) -> Self {
+        Self {
+            id,
+            node_type,
+            interval,
+        }
+    }
+}
+
+impl HeadwayEdgeRule for SequenceHeadwayRule {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+
+    fn apply(&self, ctx: &HeadwayContext<'_>, tmp_obj: &mut WeftTempObj) -> Result<(), ModelError> {
+        for orders in ctx.timetable.segment_train_orders.values() {
+            for direction in [&orders.prograde, &orders.retrograde] {
+                connect_sequence_edge(
+                    direction.segment_id,
+                    &direction.order,
+                    self.node_type,
+                    self.interval,
+                    tmp_obj,
+                )?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// 既定の時隔エッジルールを返す
+///
+/// 駅ごとの到着・出発イベントを基準に、[`crate::headway::StationHeadwayRule`] が
+/// プロジェクトの [`HeadwaySettings`] を解決して時隔エッジを追加する。
+pub fn default_headway_rules() -> Vec<Box<dyn HeadwayEdgeRule>> {
+    vec![Box::new(crate::headway::StationHeadwayRule)]
+}
 
 /// 一意のIDを生成する簡易的な構造体
 struct NumberIssuer {
@@ -36,93 +94,107 @@ impl NumberIssuer {
 }
 
 /// 有向グラフのノードを生成する関数
-/// 列車時刻グラフを生成する。
 ///
-/// 返却値は共有ルートノードと列車ごとの発着ノードで構成される。対象時刻表
-/// や列車が参照するテンプレート列車がない場合は [`ModelError`] を返す。
+/// 既定の時隔エッジルールを適用して、連続配列を持つ [`WeftTempObj`] を構築する
 pub fn make_node(
     root: &WeaverailProject,
     timetable_id: TimetableId,
-) -> Result<(WeftNode, HashMap<TrainId, Vec<WeftNode>>), ModelError> {
+) -> Result<WeftTempObj, ModelError> {
+    make_node_with_headway_rules(root, timetable_id, &default_headway_rules())
+}
+
+/// 有向グラフのノードを生成し、指定した時隔エッジルールを適用する関数
+///
+/// 既定ルールに追加の時隔エッジを加えたい場合は、[`default_headway_rules`] の結果に
+/// ルールを追加して渡す
+pub fn make_node_with_headway_rules(
+    root: &WeaverailProject,
+    timetable_id: TimetableId,
+    headway_rules: &[Box<dyn HeadwayEdgeRule>],
+) -> Result<WeftTempObj, ModelError> {
     let mut number_issuer = NumberIssuer::new();
     let timetable = root
-        .railway.timetables
+        .railway
+        .timetables
         .get(&timetable_id)
         .ok_or(ModelError::ObjectNotFound)?;
     let trains: Vec<&Train> = root
-        .railway.trains
+        .railway
+        .trains
         .values()
         .filter(|train| train.timetable_id == timetable_id)
         .collect();
-    let mut result: HashMap<TrainId, Vec<WeftNode>> = HashMap::with_capacity(trains.len());
-    let mut root_node = WeftNode {
-        node_id: number_issuer.next(),
-        station_id: StationId::default(),
-        train_id: TrainId::default(),
-        segment_id: LineSegmentId::default(),
-        edges: SmallVec::new(),
-        node_type: NodeType::Root,
-        stop_type: WeftStopType::Pass,
+
+    let mut result = WeftTempObj {
+        nodes: Vec::with_capacity(trains.len() * 100),
+        lookup: FxHashMap::default(),
     };
 
-    // 列車の生時刻の取得
-    for train in root.railway.trains.values().filter(|train| trains.contains(train)) {
-        let nodes = make_train_node(root, train, &mut root_node, &mut number_issuer)?;
-        result.insert(train.id, nodes);
+    // add root node
+    {
+        let root_node = WeftNode {
+            node_id: number_issuer.next(),
+            station_id: StationId::default(),
+            train_id: TrainId::default(),
+            segment_id: LineSegmentId::default(),
+            track_id: TrackId::default(),
+            edges: SmallVec::new(),
+            node_type: NodeType::Root,
+            stop_type: WeftStopType::Pass,
+        };
+        result.nodes.push(root_node);
     }
 
-    let mut node_lookup: HashMap<NodeKey, NodeId> =
-        HashMap::with_capacity(result.values().flatten().count());
-    for train_nodes in result.values() {
-        for node in train_nodes {
-            node_lookup.insert(
-                (node.train_id, node.segment_id, node.node_type),
-                node.node_id,
-            );
-        }
+    // add node
+    for train in trains {
+        add_train_node(root, train, &mut number_issuer, &mut result)?;
     }
 
-    connect_hatsuhatsu_edge(timetable, &mut result, &node_lookup)?;
-    connect_chakuchaku_edge(timetable, &mut result, &node_lookup)?;
+    result.lookup.shrink_to(result.nodes.len());
+    for i in 0..result.nodes.len() {
+        let node = &result.nodes[i];
+        result.lookup.insert(
+            LookupNodeKey::new(node.train_id, node.segment_id, node.node_type),
+            i,
+        );
+    }
+    apply_headway_rules(root, timetable, &mut result, headway_rules)?;
 
-    Ok((root_node, result))
+    Ok(result)
 }
 
-/// NodeIdからノードを取得する関数
-/// 計算オーダは `O(nodes.count)`
-/// ノードIDをベクターの添字として扱える順序にノードを並べ替える。
-///
-/// 欠番がある場合はダミーノードで埋められる。
-pub fn get_node_by_nodeid<'a>(
-    root_node: &'a WeftNode,
-    nodes: &'a HashMap<TrainId, Vec<WeftNode>>,
-) -> Vec<&'a WeftNode> {
-    let len = nodes.values().flatten().count(); // O(N)
-    let mut result: Vec<&WeftNode> = vec![&DUMMY_NODE; len + 1]; // O(N)
-
-    for node in nodes.values().flatten() {
-        // O(N)
-        result[node.node_id.0] = node; // O(1)
+/// 指定した時隔エッジルールを適用する
+pub fn apply_headway_rules(
+    project: &WeaverailProject,
+    timetable: &Timetable,
+    tmp_obj: &mut WeftTempObj,
+    rules: &[Box<dyn HeadwayEdgeRule>],
+) -> Result<(), ModelError> {
+    let ctx = HeadwayContext { project, timetable };
+    for rule in rules {
+        rule.apply(&ctx, tmp_obj)?;
     }
-    result[root_node.node_id.0] = root_node;
-
-    result
+    Ok(())
 }
 
-/// 1つの列車時刻のノードを生成する関数
-/// 計算オーダは `O(segment.length)`
-fn make_train_node(
+/// 1つの列車の時刻ノードを生成する関数
+fn add_train_node(
     project: &WeaverailProject,
     train: &Train,
-    root_node: &mut WeftNode,
     issuer: &mut NumberIssuer,
-) -> Result<Vec<WeftNode>, ModelError> {
-    let mut result = Vec::new();
-    let root_node_id = root_node.node_id;
-    let mut before_node: &mut WeftNode = root_node;
+    tmp_obj: &mut WeftTempObj,
+) -> Result<(), ModelError> {
+    let mut before_node_index: usize = 0;
+    let root_node_id: NodeId = tmp_obj
+        .nodes
+        .get(before_node_index)
+        .ok_or(ModelError::ObjectNotFound)?
+        .node_id;
+
     for template_segment in &train.template_segments {
         let template_train = project
-            .railway.template_trains
+            .railway
+            .template_trains
             .get(&template_segment.template_train_id)
             .ok_or(ModelError::ObjectNotFound)?;
         for (start, template_segment, end) in template_train.get_filtered_segment_iter(
@@ -134,6 +206,7 @@ fn make_train_node(
                 station_id: start.station_id,
                 train_id: train.id,
                 segment_id: template_segment.segment_id,
+                track_id: start.track_id,
                 edges: SmallVec::new(),
                 node_type: NodeType::Departure,
                 stop_type: match start.stop_time {
@@ -143,26 +216,36 @@ fn make_train_node(
             };
             match start.stop_time {
                 weaverail_model::model::template_train::StopType::Stop(time) => {
-                    if before_node.node_id == root_node_id {
-                        before_node
+                    if tmp_obj
+                        .nodes
+                        .get(before_node_index)
+                        .ok_or(ModelError::ObjectNotFound)?
+                        .node_id
+                        == root_node_id
+                    {
+                        tmp_obj.nodes[before_node_index]
                             .edges
                             .push((departure_node.node_id, train.start_departure_time))
                     } else {
-                        before_node.edges.push((departure_node.node_id, time))
+                        tmp_obj.nodes[before_node_index]
+                            .edges
+                            .push((departure_node.node_id, time))
                     }
                 }
-                weaverail_model::model::template_train::StopType::Pass => before_node
+                weaverail_model::model::template_train::StopType::Pass => tmp_obj.nodes
+                    [before_node_index]
                     .edges
                     .push((departure_node.node_id, Time::new(0, 0, 0))),
             }
-            result.push(departure_node);
-            before_node = result.last_mut().ok_or(ModelError::ObjectNotFound)?;
+            tmp_obj.nodes.push(departure_node);
+            before_node_index = tmp_obj.nodes.len() - 1;
 
             let arrival_node = WeftNode {
                 node_id: issuer.next(),
                 station_id: end.station_id,
                 train_id: train.id,
                 segment_id: template_segment.segment_id,
+                track_id: end.track_id,
                 edges: SmallVec::new(),
                 node_type: NodeType::Arrival,
                 stop_type: match end.stop_time {
@@ -170,142 +253,45 @@ fn make_train_node(
                     StopType::Pass => WeftStopType::Pass,
                 },
             };
-            before_node
+            tmp_obj.nodes[before_node_index]
                 .edges
                 .push((arrival_node.node_id, template_segment.running_time));
-            result.push(arrival_node);
-            before_node = result.last_mut().ok_or(ModelError::ObjectNotFound)?;
-        }
-    }
-    Ok(result)
-}
 
-/// 発発時隔エッジを追加する関数
-/// 計算オーダは `O(segment_train_orders.length * train-time-node.length)`
-fn connect_hatsuhatsu_edge(
-    timetable: &Timetable,
-    nodes: &mut HashMap<TrainId, Vec<WeftNode>>,
-    node_lookup: &HashMap<NodeKey, NodeId>,
-) -> Result<(), ModelError> {
-    for orders in timetable.segment_train_orders.values() {
-        // 順行列車
-        for train_ids in orders.prograde.order.windows(2) {
-            let before_tid = train_ids[0];
-            let current_tid = train_ids[1];
-
-            let current_node_id = *node_lookup
-                .get(&(current_tid, orders.prograde.segment_id, NodeType::Departure))
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            let before_train_nodes = nodes
-                .get_mut(&before_tid)
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            let before_node_id = *node_lookup
-                .get(&(before_tid, orders.prograde.segment_id, NodeType::Departure))
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            if let Some(node) = before_train_nodes
-                .iter_mut()
-                .find(|n| n.node_id == before_node_id)
-            {
-                node.edges.push((current_node_id, Time::new(0, 2, 0)));
-            }
-        }
-        // 逆行列車
-        for train_ids in orders.retrograde.order.windows(2) {
-            let before_tid = train_ids[0];
-            let current_tid = train_ids[1];
-
-            let current_node_id = *node_lookup
-                .get(&(
-                    current_tid,
-                    orders.retrograde.segment_id,
-                    NodeType::Departure,
-                ))
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            let before_train_nodes = nodes
-                .get_mut(&before_tid)
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            let before_node_id = *node_lookup
-                .get(&(
-                    before_tid,
-                    orders.retrograde.segment_id,
-                    NodeType::Departure,
-                ))
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            if let Some(node) = before_train_nodes
-                .iter_mut()
-                .find(|n| n.node_id == before_node_id)
-            {
-                node.edges.push((current_node_id, Time::new(0, 2, 0)));
-            }
+            tmp_obj.nodes.push(arrival_node);
+            before_node_index = tmp_obj.nodes.len() - 1;
         }
     }
 
     Ok(())
 }
 
-/// 着着時隔エッジを追加する関数
-/// 計算オーダは `O(segment_train_orders.length * train-time-node.length)`
-fn connect_chakuchaku_edge(
-    timetable: &Timetable,
-    nodes: &mut HashMap<TrainId, Vec<WeftNode>>,
-    node_lookup: &HashMap<NodeKey, NodeId>,
+/// 同一方向の列車順序に基づいて時隔エッジを追加する
+pub fn connect_sequence_edge(
+    segment_id: LineSegmentId,
+    order: &[TrainId],
+    node_type: NodeType,
+    interval: Time,
+    tmp_obj: &mut WeftTempObj,
 ) -> Result<(), ModelError> {
-    for orders in timetable.segment_train_orders.values() {
-        // 順行列車
-        for train_ids in orders.prograde.order.windows(2) {
-            let before_tid = train_ids[0];
-            let current_tid = train_ids[1];
-
-            let current_node_id = *node_lookup
-                .get(&(current_tid, orders.prograde.segment_id, NodeType::Arrival))
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            let before_train_nodes = nodes
-                .get_mut(&before_tid)
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            let before_node_id = *node_lookup
-                .get(&(before_tid, orders.prograde.segment_id, NodeType::Arrival))
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            if let Some(node) = before_train_nodes
-                .iter_mut()
-                .find(|n| n.node_id == before_node_id)
-            {
-                node.edges.push((current_node_id, Time::new(0, 2, 0)));
-            }
-        }
-        // 逆行列車
-        for train_ids in orders.retrograde.order.windows(2) {
-            let before_tid = train_ids[0];
-            let current_tid = train_ids[1];
-
-            let current_node_id = *node_lookup
-                .get(&(current_tid, orders.retrograde.segment_id, NodeType::Arrival))
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            let before_train_nodes = nodes
-                .get_mut(&before_tid)
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            let before_node_id = *node_lookup
-                .get(&(before_tid, orders.retrograde.segment_id, NodeType::Arrival))
-                .ok_or(ModelError::ObjectNotFound)?;
-
-            if let Some(node) = before_train_nodes
-                .iter_mut()
-                .find(|n| n.node_id == before_node_id)
-            {
-                node.edges.push((current_node_id, Time::new(0, 2, 0)));
-            }
-        }
+    for train_ids in order.windows(2) {
+        let before_tid = train_ids[0];
+        let current_tid = train_ids[1];
+        let before_node_index = *tmp_obj
+            .lookup
+            .get(&LookupNodeKey::new(before_tid, segment_id, node_type))
+            .ok_or(ModelError::ObjectNotFound)?;
+        let current_node_index = *tmp_obj
+            .lookup
+            .get(&LookupNodeKey::new(current_tid, segment_id, node_type))
+            .ok_or(ModelError::ObjectNotFound)?;
+        let current_node_id = tmp_obj
+            .nodes
+            .get(current_node_index)
+            .ok_or(ModelError::ObjectNotFound)?
+            .node_id;
+        tmp_obj.nodes[before_node_index]
+            .edges
+            .push((current_node_id, interval));
     }
-
     Ok(())
 }

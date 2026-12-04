@@ -1,20 +1,34 @@
-use std::collections::HashMap;
-
+use rustc_hash::{FxBuildHasher, FxHashMap};
 use weaverail_model::{
     error::ModelError,
     model::*,
-    result_weft::{NodeType, ResultWeftTime, WeftStopType},
+    result_weft::{
+        NodeType, ResultWeftTime, ResultWeftTrain, WeftStopType, WeftTempObj,
+    },
 };
 
-use crate::{ResultWeftTrain, WeftNode};
+/// 列車・駅・ノード種別からノードを検索するためのキー。
+#[derive(Clone, PartialEq, Default, Eq, Hash, Copy)]
+pub struct LookupNodeKey(u64);
+impl LookupNodeKey {
+    /// 検索キーを生成する。
+    pub fn new(train_id: TrainId, station_id: StationId, node_type: NodeType) -> Self {
+        let raw_train_id = train_id.0.0;
+        let raw_station_id = station_id.0.0;
+        let raw_node_type = match node_type {
+            NodeType::Arrival => 1,
+            NodeType::Departure => 2,
+            NodeType::Root => 3,
+        };
+        Self((raw_node_type as u64) << 62 | (raw_station_id as u64) << 31 | raw_train_id as u64)
+    }
+}
 
-/// 計算済みノードと時刻を列車ごとの駅時刻結果へ変換する。
-///
-/// `times` は `nodes` のノードIDを添字として参照できる必要がある。
+/// 最適化済みノードと計算済み時刻を列車ごとの駅時刻結果へ変換する。
 pub fn get_time_result(
     project: &WeaverailProject,
     timetable_id: TimetableId,
-    nodes: Vec<&WeftNode>,
+    obj: &WeftTempObj,
     times: &[Time],
 ) -> Result<Vec<ResultWeftTrain>, ModelError> {
     let _timetable = project
@@ -28,9 +42,12 @@ pub fn get_time_result(
         .collect();
     let mut result = Vec::with_capacity(trains.len());
 
-    let mut node_map = HashMap::with_capacity(nodes.len());
-    for node in &nodes {
-        node_map.insert((node.train_id, node.station_id, node.node_type), *node);
+    let mut node_map = FxHashMap::with_capacity_and_hasher(obj.nodes.len(), FxBuildHasher);
+    for node in &obj.nodes {
+        node_map.insert(
+            LookupNodeKey::new(node.train_id, node.station_id, node.node_type),
+            node.clone(),
+        );
     }
 
     for train in trains {
@@ -39,8 +56,13 @@ pub fn get_time_result(
             times: vec![],
         };
         for station_id in project.railway.get_train_stations(train)? {
-            let arrival_node = node_map.get(&(train.id, station_id, NodeType::Arrival));
-            let departure_node = node_map.get(&(train.id, station_id, NodeType::Departure));
+            let arrival_node =
+                node_map.get(&LookupNodeKey::new(train.id, station_id, NodeType::Arrival));
+            let departure_node = node_map.get(&LookupNodeKey::new(
+                train.id,
+                station_id,
+                NodeType::Departure,
+            ));
 
             let arrival_segment_time = arrival_node.map(|id| times[id.node_id.0]);
             let arrival_segment_id = arrival_node.map(|id| id.segment_id);

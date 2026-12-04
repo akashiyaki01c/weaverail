@@ -368,9 +368,9 @@ pub fn plan_train_order(
         .ok_or(ModelError::ObjectNotFound)?
         .template_segments = vec![];
 
-    let mut nodes = crate::make_node_diff::make_node(&working, timetable_id)?;
-    let mut node_array = crate::sort_diff::sort_node(&nodes)?;
-    let mut times = crate::ripple_diff::ripple_node_diff(&nodes, &node_array);
+    let mut nodes = crate::make_node::make_node(&working, timetable_id)?;
+    let mut node_array = crate::sort::sort_node(&nodes)?;
+    let mut times = crate::ripple::ripple_node(&nodes, &node_array);
 
     let mut order: usize;
     let mut departure_time = original_target_train.start_departure_time;
@@ -444,9 +444,9 @@ pub fn plan_train_order(
         if let Some(current_order) = current_order {
             order = current_order;
         } else {
-            nodes = crate::make_node_diff::make_node(&working, timetable_id)?;
-            node_array = crate::sort_diff::sort_node(&nodes)?;
-            times = crate::ripple_diff::ripple_node_diff(&nodes, &node_array);
+            nodes = crate::make_node::make_node(&working, timetable_id)?;
+            node_array = crate::sort::sort_node(&nodes)?;
+            times = crate::ripple::ripple_node(&nodes, &node_array);
 
             let before_arrival_station = if before_segment_reversed {
                 working
@@ -558,7 +558,7 @@ fn test() {
     let mut add_train = Train::new(TrainId(test_data.id_issuer.next()), timetable_id);
     add_train.template_segments = vec![TemplateSegment {
         template_train_id: test_data
-            .railway.find_template_train_by_name("神姫線下り-普通")
+            .railway.find_template_train_by_name("神姫線下り-普通-基本Ｐ-湊川→姫路")
             .unwrap()
             .id,
         start_station_id: test_data.railway.find_station_by_name("湊川").unwrap().id,
@@ -572,10 +572,10 @@ fn test() {
     let plan = plan_train_order(&test_data, timetable_id, add_train.id).unwrap();
     assert!(!plan.segment_orders.is_empty());
 
-    let nodes = crate::make_node_diff::make_node(&test_data, timetable_id).unwrap();
-    let node_array = crate::sort_diff::sort_node(&nodes).unwrap();
-    let times: Vec<Time> = crate::ripple_diff::ripple_node_diff(&nodes, &node_array);
-    let result = crate::time_result_diff::get_time_result_diff(
+    let nodes = crate::make_node::make_node(&test_data, timetable_id).unwrap();
+    let node_array = crate::sort::sort_node(&nodes).unwrap();
+    let times: Vec<Time> = crate::ripple::ripple_node(&nodes, &node_array);
+    let result = crate::time_result::get_time_result(
         &test_data,
         timetable_id,
         &nodes,

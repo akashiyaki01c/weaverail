@@ -1,9 +1,12 @@
+//! プロジェクトの状態を読み取る IPC コマンドを定義するモジュール。
+
 use std::sync::Mutex;
 
 use indexmap::IndexMap;
 use weaverail_model::{model::*, project::WeaverailProject};
 use weaverail_operation::{app::AppState, command::CommandError};
 
+/// 現在のプロジェクト全体を取得する。
 #[tauri::command]
 #[specta::specta]
 pub async fn get_project(
@@ -17,6 +20,7 @@ pub async fn get_project(
         .clone())
 }
 
+/// 駅の一覧を取得する。
 #[tauri::command]
 #[specta::specta]
 pub async fn get_stations(
@@ -32,6 +36,7 @@ pub async fn get_stations(
         .clone())
 }
 
+/// 番線のの一覧を取得する。
 #[tauri::command]
 #[specta::specta]
 pub async fn get_tracks(
@@ -47,6 +52,7 @@ pub async fn get_tracks(
         .clone())
 }
 
+/// セグメント（駅間）の一覧を取得する。
 #[tauri::command]
 #[specta::specta]
 pub async fn get_segments(
@@ -62,6 +68,7 @@ pub async fn get_segments(
         .clone())
 }
 
+/// 路線の一覧を取得する。
 #[tauri::command]
 #[specta::specta]
 pub async fn get_lines(
@@ -77,6 +84,7 @@ pub async fn get_lines(
         .clone())
 }
 
+/// 列車種別の一覧を取得する。
 #[tauri::command]
 #[specta::specta]
 pub async fn get_train_types(
@@ -92,6 +100,7 @@ pub async fn get_train_types(
         .clone())
 }
 
+/// テンプレート列車の一覧を取得する。
 #[tauri::command]
 #[specta::specta]
 pub async fn get_template_trains(
@@ -107,6 +116,7 @@ pub async fn get_template_trains(
         .clone())
 }
 
+/// 時刻表の一覧を取得する。
 #[tauri::command]
 #[specta::specta]
 pub async fn get_timetables(
@@ -122,6 +132,7 @@ pub async fn get_timetables(
         .clone())
 }
 
+/// 列車の一覧を取得する。
 #[tauri::command]
 #[specta::specta]
 pub async fn get_trains(

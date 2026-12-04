@@ -97,11 +97,86 @@ where
     }
 }
 
-impl<T> TotalSizable<Cell<T>> for Cell<T>
+impl<T> TotalSizable<Option<T>> for Option<T>
 where
     T: TotalSizable<T>,
 {
     fn get_heap_memory_size(&self) -> usize {
-        unsafe { (*self.as_ptr()).get_heap_memory_size() }
+        self.as_ref()
+            .map_or(0, |value| value.get_heap_memory_size())
+    }
+}
+
+impl<T> TotalSizable<Cell<T>> for Cell<T>
+where
+    T: TotalSizable<T> + Copy,
+{
+    fn get_heap_memory_size(&self) -> usize {
+        self.get().get_heap_memory_size()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustc_hash::FxHashMap;
+
+    #[test]
+    fn primitives_have_only_stack_size() {
+        let value = 42u32;
+        assert_eq!(value.get_stack_memory_size(), std::mem::size_of::<u32>());
+        assert_eq!(value.get_heap_memory_size(), 0);
+        assert_eq!(
+            value.get_total_memory_size(),
+            std::mem::size_of::<u32>()
+        );
+
+        assert_eq!(true.get_heap_memory_size(), 0);
+        assert_eq!(Time::new(1, 2, 3).get_heap_memory_size(), 0);
+        assert_eq!(WeaverailId::new(1).get_heap_memory_size(), 0);
+    }
+
+    #[test]
+    fn string_heap_size_is_length() {
+        let value = String::from("hello");
+        assert_eq!(value.get_heap_memory_size(), 5);
+        assert_eq!(
+            value.get_total_memory_size(),
+            std::mem::size_of::<String>() + 5
+        );
+    }
+
+    #[test]
+    fn vec_sums_element_totals() {
+        let values = vec![String::from("ab"), String::from("cde")];
+        let expected =
+            2 * std::mem::size_of::<String>() + 2 + 3;
+        assert_eq!(values.get_heap_memory_size(), expected);
+    }
+
+    #[test]
+    fn maps_sum_keys_and_values() {
+        let mut hash_map = HashMap::new();
+        hash_map.insert(String::from("ab"), 1u32);
+        let expected =
+            std::mem::size_of::<String>() + 2 + std::mem::size_of::<u32>();
+        assert_eq!(hash_map.get_heap_memory_size(), expected);
+
+        let mut fx_map = FxHashMap::default();
+        fx_map.insert(String::from("ab"), 1u32);
+        assert_eq!(fx_map.get_heap_memory_size(), expected);
+
+        let mut index_map = IndexMap::new();
+        index_map.insert(String::from("ab"), 1u32);
+        assert_eq!(index_map.get_heap_memory_size(), expected);
+    }
+
+    #[test]
+    fn option_and_cell_delegate_to_inner_value() {
+        assert_eq!(None::<String>.get_heap_memory_size(), 0);
+        assert_eq!(Some(String::from("abc")).get_heap_memory_size(), 3);
+
+        let cell = Cell::new(7u32);
+        assert_eq!(cell.get_heap_memory_size(), 0);
     }
 }

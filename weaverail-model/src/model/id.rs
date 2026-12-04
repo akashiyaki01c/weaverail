@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 #[dna(name = "value", type_name = "u32")]
 pub struct WeaverailId(pub u32);
 impl WeaverailId {
+    /// 識別子を作成する。
     pub fn new(id: u32) -> Self {
         Self(id)
     }
@@ -56,6 +57,89 @@ impl TryFrom<crate::path::Heddle> for WeaverailId {
         } else {
             Err(crate::model::RnaError::TypeMismatch)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        error::ModelError,
+        identity::{ObjectId, ObjectKind},
+        model::RnaObject,
+        path::Heddle,
+    };
+
+    #[test]
+    fn weaverail_id_display_and_debug() {
+        let id = WeaverailId::new(42);
+        assert_eq!(id.to_string(), "42");
+        assert_eq!(format!("{id:?}"), "42");
+    }
+
+    #[test]
+    fn weaverail_id_heddle_conversion() {
+        let id = WeaverailId::new(7);
+        let heddle = id.to_heddle().unwrap();
+        assert_eq!(heddle, Heddle::Id(id));
+        assert_eq!(WeaverailId::try_from(heddle), Ok(id));
+        assert_eq!(
+            WeaverailId::try_from(Heddle::U32(7)),
+            Err(crate::model::RnaError::TypeMismatch)
+        );
+    }
+
+    #[test]
+    fn generated_id_display_and_debug_use_prefix() {
+        let id = crate::model::StationId::new(WeaverailId::new(12));
+        assert_eq!(id.to_string(), "STA_12");
+        assert_eq!(format!("{id:?}"), "STA_12");
+    }
+
+    #[test]
+    fn generated_id_serde_roundtrip() {
+        let id = crate::model::StationId::new(WeaverailId::new(12));
+        let encoded = ron::to_string(&id).unwrap();
+        let decoded: crate::model::StationId = ron::from_str(&encoded).unwrap();
+        assert_eq!(decoded, id);
+    }
+
+    #[test]
+    fn generated_id_deserialize_rejects_invalid_strings() {
+        for value in ["STA", "TRC_1", "STA_abc", "STA_"] {
+            assert!(
+                ron::from_str::<crate::model::StationId>(&format!("\"{value}\"")).is_err(),
+                "value = {value}"
+            );
+        }
+    }
+
+    #[test]
+    fn generated_id_object_id_conversion() {
+        let id = crate::model::StationId::new(WeaverailId::new(3));
+        let object_id = ObjectId::from(id);
+        assert_eq!(object_id, ObjectId::new(ObjectKind::Station, 3));
+        assert_eq!(crate::model::StationId::try_from(object_id), Ok(id));
+
+        let wrong_kind = ObjectId::new(ObjectKind::Track, 3);
+        assert_eq!(
+            crate::model::StationId::try_from(wrong_kind),
+            Err(ModelError::ObjectKindMismatch)
+        );
+    }
+
+    #[test]
+    fn generated_id_heddle_conversion() {
+        let id = crate::model::StationId::new(WeaverailId::new(5));
+        assert_eq!(id.to_heddle(), Some(Heddle::Id(WeaverailId::new(5))));
+        assert_eq!(
+            crate::model::StationId::try_from(Heddle::Id(WeaverailId::new(5))),
+            Ok(id)
+        );
+        assert_eq!(
+            crate::model::StationId::try_from(Heddle::Null),
+            Err(crate::model::RnaError::TypeMismatch)
+        );
     }
 }
 

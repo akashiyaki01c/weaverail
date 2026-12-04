@@ -1,3 +1,5 @@
+//! テンプレート列車の駅間に関する IPC コマンドを定義するモジュール。
+
 use std::sync::Mutex;
 
 use weaverail_model::model::{
@@ -17,6 +19,7 @@ use weaverail_operation::{
     },
 };
 
+/// 新しいテンプレート列車駅間 ID を生成する。
 #[tauri::command]
 pub async fn new_template_train_segment_id(
     state: tauri::State<'_, Mutex<AppState>>,
@@ -27,6 +30,7 @@ pub async fn new_template_train_segment_id(
     ))
 }
 
+/// 新しいテンプレート列車駅 ID を生成する。
 #[tauri::command]
 pub async fn new_template_train_station_id(
     state: tauri::State<'_, Mutex<AppState>>,
@@ -37,6 +41,7 @@ pub async fn new_template_train_station_id(
     ))
 }
 
+/// テンプレート列車に駅間を追加する。
 #[tauri::command]
 pub async fn add_template_train_segment(
     state: tauri::State<'_, Mutex<AppState>>,
@@ -51,6 +56,7 @@ pub async fn add_template_train_segment(
     Ok(())
 }
 
+/// テンプレート列車の先頭の駅間を削除する。
 #[tauri::command]
 pub async fn pop_front_template_train_segment(
     state: tauri::State<'_, Mutex<AppState>>,
@@ -63,6 +69,7 @@ pub async fn pop_front_template_train_segment(
     Ok(())
 }
 
+/// テンプレート列車の末尾の駅間を削除する。
 #[tauri::command]
 pub async fn pop_back_template_train_segment(
     state: tauri::State<'_, Mutex<AppState>>,
@@ -75,6 +82,7 @@ pub async fn pop_back_template_train_segment(
     Ok(())
 }
 
+/// テンプレート列車の指定位置の駅間を更新する。
 #[tauri::command]
 pub async fn update_template_train_section(
     state: tauri::State<'_, Mutex<AppState>>,

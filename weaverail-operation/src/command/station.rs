@@ -135,3 +135,113 @@ impl Command for RenameStationCommand {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use weaverail_model::{error::ModelError, model::id::WeaverailId};
+
+    fn station_id(value: u32) -> StationId {
+        StationId::new(WeaverailId::new(value))
+    }
+
+    fn station(value: u32, name: &str) -> Station {
+        Station::new(station_id(value), name)
+    }
+
+    #[test]
+    fn add_station_command_adds_and_removes() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let station = station(1, "梅田");
+        let mut command = AddStationCommand::new(station.clone());
+
+        command.redo(&mut root, &emitter).unwrap();
+        assert_eq!(root.railway.stations[&station.id], station);
+
+        command.undo(&mut root, &emitter).unwrap();
+        assert!(root.railway.stations.is_empty());
+    }
+
+    #[test]
+    fn add_station_command_rejects_duplicate_id() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let station = station(1, "梅田");
+        root.railway.add_station(station.clone()).unwrap();
+
+        let mut command = AddStationCommand::new(station);
+        assert_eq!(
+            command.redo(&mut root, &emitter),
+            Err(CommandError::ModelError(ModelError::DuplicateKey))
+        );
+    }
+
+    #[test]
+    fn remove_station_command_restores_station_on_undo() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let station = station(1, "梅田");
+        root.railway.add_station(station.clone()).unwrap();
+
+        let mut command = RemoveStationCommand::new(station.id);
+        command.redo(&mut root, &emitter).unwrap();
+        assert!(root.railway.stations.is_empty());
+
+        command.undo(&mut root, &emitter).unwrap();
+        assert_eq!(root.railway.stations[&station.id], station);
+    }
+
+    #[test]
+    fn remove_station_command_rejects_missing_station() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let mut command = RemoveStationCommand::new(station_id(99));
+
+        assert_eq!(
+            command.redo(&mut root, &emitter),
+            Err(CommandError::ModelError(ModelError::ObjectNotFound))
+        );
+    }
+
+    #[test]
+    fn remove_station_command_undo_without_redo_is_noop() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let mut command = RemoveStationCommand::new(station_id(1));
+
+        assert!(command.undo(&mut root, &emitter).is_ok());
+        assert!(root.railway.stations.is_empty());
+    }
+
+    #[test]
+    fn rename_station_command_restores_name() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let station = station(1, "旧駅名");
+        root.railway.add_station(station.clone()).unwrap();
+
+        let mut command = RenameStationCommand::new(station.id, "新駅名");
+        command.redo(&mut root, &emitter).unwrap();
+        assert_eq!(root.railway.stations[&station.id].name, "新駅名");
+
+        command.undo(&mut root, &emitter).unwrap();
+        assert_eq!(root.railway.stations[&station.id].name, "旧駅名");
+    }
+
+    #[test]
+    fn rename_station_command_rejects_missing_station() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let mut command = RenameStationCommand::new(station_id(99), "新駅名");
+
+        assert_eq!(
+            command.redo(&mut root, &emitter),
+            Err(CommandError::TargetObjectNotFound)
+        );
+        assert_eq!(
+            command.undo(&mut root, &emitter),
+            Err(CommandError::TargetObjectNotFound)
+        );
+    }
+}

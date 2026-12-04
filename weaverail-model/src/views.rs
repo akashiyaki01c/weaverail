@@ -82,3 +82,93 @@ impl Views {
         found
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{
+        ExtensionProperty, LineSegment, LineSegmentId, SegmentRef, Station, StationId,
+        DiagramViewSettingsId,
+    };
+
+    fn view_with_segment(
+        view_id: DiagramViewSettingsId,
+        segment_id: LineSegmentId,
+    ) -> DiagramViewSettings {
+        DiagramViewSettings {
+            id: view_id,
+            name: "標準".to_string(),
+            segments: vec![
+                DiagramViewSegment::Black { scale: 1.0 },
+                DiagramViewSegment::StationBetween {
+                    segment: SegmentRef {
+                        segment_id,
+                        is_reversed: false,
+                    },
+                },
+            ],
+            properties: ExtensionProperty::new(),
+        }
+    }
+
+    #[test]
+    fn empty_views_are_valid() {
+        assert!(Views::default().validate(&RailwayData::default()).is_ok());
+    }
+
+    #[test]
+    fn validate_rejects_missing_view() {
+        assert_eq!(
+            Views::default().validate_diagram_view_settings(
+                &RailwayData::default(),
+                DiagramViewSettingsId::new(crate::model::id::WeaverailId::new(1))
+            ),
+            Err(ModelError::ObjectNotFound)
+        );
+    }
+
+    #[test]
+    fn validate_accepts_existing_segment_and_rejects_missing_one() {
+        let mut railway = RailwayData::default();
+        let start = StationId::new(crate::model::id::WeaverailId::new(1));
+        let end = StationId::new(crate::model::id::WeaverailId::new(2));
+        let segment_id = LineSegmentId::new(crate::model::id::WeaverailId::new(3));
+        railway.add_station(Station::new(start, "梅田")).unwrap();
+        railway.add_station(Station::new(end, "大阪")).unwrap();
+        railway
+            .add_segment(LineSegment::new(segment_id, start, end))
+            .unwrap();
+
+        let view_id = DiagramViewSettingsId::new(crate::model::id::WeaverailId::new(4));
+        let mut views = Views::default();
+        views
+            .diagram_views
+            .insert(view_id, view_with_segment(view_id, segment_id));
+        assert!(views.validate(&railway).is_ok());
+
+        let missing_view_id =
+            DiagramViewSettingsId::new(crate::model::id::WeaverailId::new(5));
+        let missing_segment = LineSegmentId::new(crate::model::id::WeaverailId::new(99));
+        views.diagram_views.insert(
+            missing_view_id,
+            view_with_segment(missing_view_id, missing_segment),
+        );
+        assert_eq!(views.validate(&railway), Err(ModelError::ObjectNotFound));
+    }
+
+    #[test]
+    fn references_to_lists_view_segments() {
+        let view_id = DiagramViewSettingsId::new(crate::model::id::WeaverailId::new(4));
+        let segment_id = LineSegmentId::new(crate::model::id::WeaverailId::new(3));
+        let mut views = Views::default();
+        views
+            .diagram_views
+            .insert(view_id, view_with_segment(view_id, segment_id));
+
+        let refs = views.references_to(ObjectId::from(segment_id));
+        assert_eq!(refs.len(), 1);
+        assert_eq!(refs[0].source, ObjectId::from(view_id));
+        assert_eq!(refs[0].field, "segments.segment_id");
+        assert!(views.references_to(ObjectId::from(view_id)).is_empty());
+    }
+}

@@ -36,6 +36,7 @@ pub struct LineSegment {
     pub properties: ExtensionProperty,
 }
 impl LineSegment {
+    /// 駅間を作成する。
     pub fn new(id: LineSegmentId, start_station: StationId, end_station: StationId) -> Self {
         Self {
             id,

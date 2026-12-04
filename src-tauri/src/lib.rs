@@ -1,3 +1,5 @@
+//! Tauri の IPC コマンド群とアプリケーション起動処理を提供するクレート。
+
 pub mod command;
 
 use std::sync::Mutex;

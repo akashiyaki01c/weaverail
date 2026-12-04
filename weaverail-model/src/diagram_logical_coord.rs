@@ -52,4 +52,37 @@ mod tests {
         DiagramLogicalCoord::export_all(&cfg).expect("TS export failed");
         DiagramLogicalConvert::export_all(&cfg).expect("TS export failed");
     }
+
+    #[test]
+    fn convert_applies_scale_and_offset() {
+        let convert = DiagramLogicalConvert {
+            scale_x: 2.0,
+            scale_y: 3.0,
+            offset_x: 10.0,
+            offset_y: -5.0,
+        };
+        let result = convert.convert(DiagramLogicalCoord::new(4.0, 6.0));
+        assert_eq!(result, DiagramLogicalCoord::new(18.0, 13.0));
+    }
+
+    #[test]
+    fn default_convert_collapses_to_origin() {
+        let convert = DiagramLogicalConvert::default();
+        assert_eq!(
+            convert.convert(DiagramLogicalCoord::new(1.5, 2.5)),
+            DiagramLogicalCoord::new(0.0, 0.0)
+        );
+    }
+
+    #[test]
+    fn unit_scale_is_identity() {
+        let convert = DiagramLogicalConvert {
+            scale_x: 1.0,
+            scale_y: 1.0,
+            offset_x: 0.0,
+            offset_y: 0.0,
+        };
+        let coord = DiagramLogicalCoord::new(1.5, 2.5);
+        assert_eq!(convert.convert(coord.clone()), coord);
+    }
 }

@@ -1,3 +1,5 @@
+//! スクリプト実行のUndo/Redo管理とプロジェクト変更をコマンドで行うモジュール。
+
 use std::{
     sync::{
         atomic::{AtomicUsize, Ordering},
@@ -18,6 +20,7 @@ use weaverail_operation::{
     command::{script::ScriptCommand, CommandError},
 };
 
+/// スクリプト実行の結果を表す構造体。
 #[derive(Clone, Debug, Serialize, specta::Type)]
 pub struct ScriptExecutionResult {
     pub success: bool,
@@ -34,11 +37,13 @@ pub struct ScriptError {
     pub message: String,
 }
 
+/// スクリプト実行セッションを管理する構造体。
 pub struct ScriptSession {
     runtime: Runtime,
     context: Context,
 }
 
+/// 新しいスクリプトセッションを作成する。
 impl ScriptSession {
     pub fn new() -> Result<Self, String> {
         let runtime = Runtime::new().map_err(|error| error.to_string())?;
@@ -48,6 +53,7 @@ impl ScriptSession {
         Ok(Self { runtime, context })
     }
 
+/// セッションをリセットする。
     pub fn reset(&mut self) -> Result<(), String> {
         let runtime = Runtime::new().map_err(|error| error.to_string())?;
         runtime.set_max_stack_size(256 * 1024);
@@ -377,6 +383,7 @@ var weaverail = {
     Ok((final_root, change_count, output))
 }
 
+/// スクリプトを実行する。
 #[tauri::command]
 #[specta::specta]
 pub async fn run_script(
@@ -434,6 +441,7 @@ pub async fn run_script(
     }
 }
 
+/// スクリプトセッションをリセットする。
 #[tauri::command]
 #[specta::specta]
 pub async fn reset_script_session(

@@ -1,3 +1,5 @@
+//! 路線の追加・削除を行う IPC コマンドを定義するモジュール。
+
 use std::sync::Mutex;
 
 use weaverail_model::model::line::{Line, LineId};
@@ -9,6 +11,7 @@ use weaverail_operation::{
     },
 };
 
+/// 新しい路線 ID を生成する。
 #[tauri::command]
 #[specta::specta]
 pub async fn new_line_id(state: tauri::State<'_, Mutex<AppState>>) -> Result<LineId, CommandError> {
@@ -16,6 +19,7 @@ pub async fn new_line_id(state: tauri::State<'_, Mutex<AppState>>) -> Result<Lin
     Ok(LineId::new(state.command_manager.project.id_issuer.next()))
 }
 
+/// 路線を追加する。
 #[tauri::command]
 #[specta::specta]
 pub async fn add_line(
@@ -31,6 +35,7 @@ pub async fn add_line(
     Ok(())
 }
 
+/// 路線を削除する。
 #[tauri::command]
 #[specta::specta]
 pub async fn remove_line(

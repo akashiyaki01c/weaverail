@@ -102,7 +102,7 @@ pub fn update_node(
                             .ok_or(ModelError::ObjectNotFound)?;
                         current_train_node
                             .edges
-                            .push((before_train_node_id, Time::new(0, 2, 0)));
+                            .push((before_train_node_id, default_headway()));
                     }
                     {
                         let current_train_node_id = nodes
@@ -157,7 +157,7 @@ pub fn update_node(
                             .ok_or(ModelError::ObjectNotFound)?;
                         current_train_node
                             .edges
-                            .push((before_train_node_id, Time::new(0, 2, 0)));
+                            .push((before_train_node_id, default_headway()));
                     }
                 }
             }

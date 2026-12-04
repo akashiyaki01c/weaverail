@@ -371,6 +371,7 @@ impl RailwayData {
         Ok(())
     }
 
+    /// 指定した駅間に関連するテンプレート駅間情報を取得する。
     pub fn get_template_segments(&self, id: LineSegmentId) -> Vec<&TemplateTrainSegment> {
         let mut result = vec![];
         for train in self.template_trains.values() {

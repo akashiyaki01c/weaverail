@@ -26,29 +26,35 @@ pub enum PathSegment {
 pub struct ObjectPath(pub Vec<PathSegment>);
 
 impl ObjectPath {
+    /// 空のパスを作成する。
     pub fn new() -> Self {
         Self(Vec::new())
     }
 
+    /// ルート要素を持つパスを作成する。
     pub fn root(name: impl Into<String>) -> Self {
         Self(vec![PathSegment::Root(name.into())])
     }
 
+    /// フィールド要素を追加したパスを返す。
     pub fn push_field(mut self, name: impl Into<String>) -> Self {
         self.0.push(PathSegment::Field(name.into()));
         self
     }
 
+    /// オブジェクト要素を追加したパスを返す。
     pub fn push_object(mut self, id: ObjectId) -> Self {
         self.0.push(PathSegment::Object(id));
         self
     }
 
+    /// 添字要素を追加したパスを返す。
     pub fn push_index(mut self, index: usize) -> Self {
         self.0.push(PathSegment::Index(index));
         self
     }
 
+    /// パスを構成する要素のスライスを返す。
     pub fn segments(&self) -> &[PathSegment] {
         &self.0
     }

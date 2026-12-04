@@ -1,31 +1,25 @@
 //! # sort
 //!
-//! Kahn (1962) のトポロジカルソートを使用し、有向グラフを一次元に整列するモジュール
+//! Kahn (1962) のトポロジカルソートを使用し、有向グラフを一次元に整列するモジュール (最適化済)
 //!
 //! 閉路を検出した場合panicを起こす
 
 use std::collections::VecDeque;
 
-use weaverail_model::{
-    error::ModelError,
-    result_weft::{NodeId, WeftNode},
-};
+use weaverail_model::{error::ModelError, result_weft::WeftTempObj};
 
-/// ノードをトポロジカル順に整列する。
+/// 最適化済みノードをトポロジカル順の添字列に整列する。
 /// 計算量は O(|V|+|E|)
 /// アルゴリズムは Kahn (1962) のトポロジカルソートを使用
 /// 閉路を検出した場合は [`ModelError::DiagramGraphClosedPath`] を返す。
-pub fn sort_node<'a>(nodes: &'a Vec<&'a WeftNode>) -> Result<Vec<&'a WeftNode>, ModelError> {
-    let count = nodes.len();
-    // 入次数
+pub fn sort_node(tmp_obj: &WeftTempObj) -> Result<Vec<usize>, ModelError> {
+    let count = tmp_obj.nodes.len();
     let mut num_input: Vec<usize> = vec![0; count];
-
-    for node in nodes {
+    for node in &tmp_obj.nodes {
         for edge in &node.edges {
             num_input[edge.0.0] += 1;
         }
     }
-
     let mut que = VecDeque::new();
     for (i, v) in num_input.iter().enumerate().take(count) {
         if *v == 0 {
@@ -35,17 +29,19 @@ pub fn sort_node<'a>(nodes: &'a Vec<&'a WeftNode>) -> Result<Vec<&'a WeftNode>, 
 
     let mut answer = Vec::with_capacity(count);
     while !que.is_empty() {
-        let node = {
-            let node_index = que.front().ok_or(ModelError::DiagramGraphError)?;
-            let node_id = NodeId::new(*node_index);
-            nodes[node_id.0]
-        };
+        let node_index = *que.front().ok_or(ModelError::DiagramGraphError)?;
         que.pop_front();
-        answer.push(node);
-        for edge in &node.edges {
-            num_input[edge.0.0] -= 1;
-            if num_input[edge.0.0] == 0 {
-                que.push_back(edge.0.0);
+        answer.push(node_index);
+        for edge in &tmp_obj
+            .nodes
+            .get(node_index)
+            .ok_or(ModelError::DiagramGraphError)?
+            .edges
+        {
+            let index = edge.0.0;
+            num_input[index] -= 1;
+            if num_input[index] == 0 {
+                que.push_back(index);
             }
         }
     }
@@ -60,14 +56,14 @@ pub fn sort_node<'a>(nodes: &'a Vec<&'a WeftNode>) -> Result<Vec<&'a WeftNode>, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use weaverail_model::{model::Time, result_weft::NodeId};
+    use weaverail_model::{model::Time, result_weft::{NodeId, WeftNode}};
 
-    fn node(id: usize, edges: &[(usize, Time)]) -> WeftNode {
+    fn node(id: usize, edges: &[usize]) -> WeftNode {
         WeftNode {
             node_id: NodeId::new(id),
             edges: edges
                 .iter()
-                .map(|(target, time)| (NodeId::new(*target), *time))
+                .map(|target| (NodeId::new(*target), Time::default()))
                 .collect(),
             ..Default::default()
         }
@@ -75,27 +71,24 @@ mod tests {
 
     #[test]
     fn sort_node_handles_empty_and_linear_graphs() {
-        let empty: Vec<&WeftNode> = vec![];
-        assert_eq!(sort_node(&empty).unwrap(), Vec::<&WeftNode>::new());
-
-        let first = node(0, &[(1, Time::new(0, 0, 1))]);
-        let second = node(1, &[]);
-        let nodes = vec![&first, &second];
-        let sorted = sort_node(&nodes).unwrap();
         assert_eq!(
-            sorted
-                .iter()
-                .map(|value| value.node_id.0)
-                .collect::<Vec<_>>(),
-            vec![0, 1]
+            sort_node(&WeftTempObj::default()).unwrap(),
+            Vec::<usize>::new()
         );
+
+        let graph = WeftTempObj {
+            nodes: vec![node(0, &[1]), node(1, &[])],
+            ..Default::default()
+        };
+        assert_eq!(sort_node(&graph).unwrap(), vec![0, 1]);
     }
 
     #[test]
     fn sort_node_reports_cycles() {
-        let first = node(0, &[(1, Time::default())]);
-        let second = node(1, &[(0, Time::default())]);
-        let nodes = vec![&first, &second];
-        assert_eq!(sort_node(&nodes), Err(ModelError::DiagramGraphClosedPath));
+        let graph = WeftTempObj {
+            nodes: vec![node(0, &[1]), node(1, &[0])],
+            ..Default::default()
+        };
+        assert_eq!(sort_node(&graph), Err(ModelError::DiagramGraphClosedPath));
     }
 }

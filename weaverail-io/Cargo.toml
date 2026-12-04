@@ -6,6 +6,9 @@ authors.workspace = true
 description.workspace = true
 documentation.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 serde = { version = "1.0.228", features = ["derive"] }
 weaverail-model = { path = "../weaverail-model" }

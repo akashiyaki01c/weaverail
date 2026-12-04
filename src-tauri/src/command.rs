@@ -16,7 +16,7 @@ use weaverail_operation::{
     app::AppState,
     command::{CommandError, EventEmitter},
 };
-use weft_rail::{make_node_diff, ripple_diff::ripple_node_diff, sort_diff};
+use weft_rail::{make_node, ripple::ripple_node, sort};
 
 pub mod data;
 pub mod line;
@@ -26,9 +26,11 @@ pub mod train_type;
 pub mod weave;
 pub mod template_train;
 
+/// Tauri のイベント通知を行う [`EventEmitter`] の実装。
 pub struct TauriEmitter {
     handle: AppHandle,
 }
+/// 新しい `TauriEmitter` を作成する。
 impl TauriEmitter {
     pub fn new(handle: AppHandle) -> Self {
         Self { handle }
@@ -42,6 +44,7 @@ impl EventEmitter for TauriEmitter {
     }
 }
 
+/// 直前のコマンドを取り消す。
 #[tauri::command]
 pub async fn undo(state: tauri::State<'_, Mutex<AppState>>) -> Result<(), CommandError> {
     let result = state
@@ -52,6 +55,7 @@ pub async fn undo(state: tauri::State<'_, Mutex<AppState>>) -> Result<(), Comman
     result.unwrap_or(Ok(()))
 }
 
+/// Undo 可能かを返す。
 #[tauri::command]
 pub async fn undoable(state: tauri::State<'_, Mutex<AppState>>) -> Result<bool, CommandError> {
     Ok(state
@@ -61,6 +65,7 @@ pub async fn undoable(state: tauri::State<'_, Mutex<AppState>>) -> Result<bool, 
         .undoable())
 }
 
+/// 取り消したコマンドを再実行する。
 #[tauri::command]
 pub async fn redo(state: tauri::State<'_, Mutex<AppState>>) -> Result<(), CommandError> {
     let result = state
@@ -71,6 +76,7 @@ pub async fn redo(state: tauri::State<'_, Mutex<AppState>>) -> Result<(), Comman
     result.unwrap_or(Ok(()))
 }
 
+/// Redo 可能かを返す。
 #[tauri::command]
 pub async fn redoable(state: tauri::State<'_, Mutex<AppState>>) -> Result<bool, CommandError> {
     Ok(state
@@ -80,6 +86,7 @@ pub async fn redoable(state: tauri::State<'_, Mutex<AppState>>) -> Result<bool, 
         .redoable())
 }
 
+/// SVG ダイヤグラムを生成する。
 #[tauri::command]
 pub async fn get_svg(
     state: tauri::State<'_, Mutex<AppState>>,
@@ -121,9 +128,9 @@ pub async fn get_svg(
         }
     }
 
-    let nodes = make_node_diff::make_node(root, timetable_id)?;
-    let node_array = sort_diff::sort_node(&nodes)?;
-    let times: Vec<Time> = ripple_node_diff(&nodes, &node_array);
+    let nodes = make_node::make_node(root, timetable_id)?;
+    let node_array = sort::sort_node(&nodes)?;
+    let times: Vec<Time> = ripple_node(&nodes, &node_array);
 
     let coords = warp_coords(root, view_settings_id)?;
     let result = warp_rail::get_svg(
@@ -151,6 +158,7 @@ pub async fn get_svg(
     Ok(result)
 }
 
+/// 駅間の座標情報を取得する。
 #[tauri::command]
 pub async fn get_warp_coords(
     state: tauri::State<'_, Mutex<AppState>>,
@@ -167,6 +175,7 @@ pub async fn get_warp_coords(
     Ok(coords)
 }
 
+/// 駅の座標情報を取得する。
 #[tauri::command]
 pub async fn get_warp_stations(
     state: tauri::State<'_, Mutex<AppState>>,

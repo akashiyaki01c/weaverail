@@ -42,3 +42,32 @@ impl IdIssuer {
         result
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn next_issues_sequential_ids_from_zero() {
+        let issuer = IdIssuer::new();
+        assert_eq!(issuer.next(), WeaverailId::new(0));
+        assert_eq!(issuer.next(), WeaverailId::new(1));
+        assert_eq!(issuer.next(), WeaverailId::new(2));
+    }
+
+    #[test]
+    fn issuers_are_independent() {
+        let first = IdIssuer::new();
+        let second = IdIssuer::new();
+
+        assert_eq!(first.next(), WeaverailId::new(0));
+        assert_eq!(first.next(), WeaverailId::new(1));
+        assert_eq!(second.next(), WeaverailId::new(0));
+    }
+
+    #[test]
+    fn default_issuer_starts_at_zero() {
+        let issuer = IdIssuer::default();
+        assert_eq!(issuer.next(), WeaverailId::new(0));
+    }
+}

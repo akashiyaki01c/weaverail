@@ -1,3 +1,5 @@
+//! ディレクトリ形式のプロジェクト設定データ構造を定義するモジュール。
+
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -41,9 +43,15 @@ pub struct PathSettings {
     pub lines_path: PathBuf,
     pub train_types_path: PathBuf,
     pub template_trains_path: PathBuf,
+    #[serde(default = "default_headway_path")]
+    pub headway_path: PathBuf,
     pub timetables_dir: PathBuf,
     pub trains_dir: PathBuf,
     pub diagram_views_path: PathBuf,
+}
+
+fn default_headway_path() -> PathBuf {
+    PathBuf::from("model").join("railway").join("headway.ron")
 }
 
 impl Default for PathSettings {
@@ -57,6 +65,7 @@ impl Default for PathSettings {
             lines_path: railway_dir.join("lines.ron"),
             train_types_path: railway_dir.join("train_types.ron"),
             template_trains_path: railway_dir.join("template_trains.ron"),
+            headway_path: default_headway_path(),
             timetables_dir: railway_dir.join("timetables"),
             trains_dir: railway_dir.join("trains"),
             diagram_views_path: views_dir.join("diagram_views.ron"),

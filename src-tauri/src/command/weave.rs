@@ -1,3 +1,5 @@
+//! ダイヤグラムの最適化と列車追加を行う IPC コマンドを定義するモジュール。
+
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter};
@@ -16,6 +18,7 @@ use weaverail_operation::{
 };
 use weft_rail::shuutle::plan_train_order;
 
+/// ダイヤグラムの最適化済み列車時刻を計算する。
 #[tauri::command]
 #[specta::specta]
 pub async fn weave(
@@ -26,6 +29,7 @@ pub async fn weave(
     Ok(weft_rail::weave(&state.command_manager.project, timetable_id)?)
 }
 
+/// テスト用に train を追加し、順序を設定する。
 #[tauri::command]
 #[specta::specta]
 pub async fn debug_insert_train(
@@ -43,7 +47,7 @@ pub async fn debug_insert_train(
         (
             project
                 .railway
-                .find_template_train_by_name("神姫線下り-普通")
+                .find_template_train_by_name("神姫線下り-普通-基本Ｐ-湊川→姫路")
                 .ok_or(CommandError::TargetObjectNotFound)?
                 .id,
             project

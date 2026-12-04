@@ -12,6 +12,7 @@ pub struct ObjectReference {
 }
 
 impl ObjectReference {
+    /// 参照情報を作成する。
     pub fn new(source: ObjectId, target: ObjectId, field: &'static str) -> Self {
         Self {
             source,

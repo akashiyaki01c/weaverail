@@ -43,4 +43,5 @@ pub use total_sizable::TotalSizable;
 
 use crate::primitives::propatiable::PropertiableObject;
 
+/// Weaverail のオブジェクト定義に用いられるプリミティブ型をまとめたトレイト。
 pub trait WeaverailObjectable<'a>: Serialize + Deserialize<'a> + PropertiableObject {}

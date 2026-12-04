@@ -124,3 +124,187 @@ impl PropertiableObject for WeaverailProject {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        identity::{ObjectId, ObjectKind},
+        model::{
+            DiagramViewSegment, DiagramViewSettings, DiagramViewSettingsId, LineSegment,
+            LineSegmentId, SegmentRef, Station, StationId, Track, TrackId, diagram_view_settings,
+        },
+        path::Heddle,
+    };
+
+    fn station_id(value: u32) -> StationId {
+        StationId::new(weaverail_model_id(value))
+    }
+
+    fn weaverail_model_id(value: u32) -> crate::model::id::WeaverailId {
+        crate::model::id::WeaverailId::new(value)
+    }
+
+    fn project_with_track() -> (WeaverailProject, StationId, TrackId) {
+        let mut project = WeaverailProject::default();
+        let station_id = station_id(1);
+        let track_id = TrackId::new(weaverail_model_id(2));
+        project
+            .railway
+            .add_station(Station::new(station_id, "梅田"))
+            .unwrap();
+        project
+            .railway
+            .add_track(Track::new(track_id, station_id, "1番線"))
+            .unwrap();
+        (project, station_id, track_id)
+    }
+
+    #[test]
+    fn default_project_is_valid() {
+        assert!(WeaverailProject::default().validate().is_ok());
+    }
+
+    #[test]
+    fn validate_propagates_railway_error() {
+        let mut project = WeaverailProject::default();
+        let track_id = TrackId::new(weaverail_model_id(2));
+        project.railway.tracks.insert(
+            track_id,
+            Track::new(track_id, station_id(99), "1番線"),
+        );
+        assert_eq!(project.validate(), Err(ModelError::ObjectNotFound));
+    }
+
+    #[test]
+    fn validate_propagates_view_error() {
+        let mut project = WeaverailProject::default();
+        let view_id = DiagramViewSettingsId::new(weaverail_model_id(1));
+        project.views.diagram_views.insert(
+            view_id,
+            DiagramViewSettings {
+                id: view_id,
+                name: "標準".to_string(),
+                segments: vec![DiagramViewSegment::StationBetween {
+                    segment: SegmentRef {
+                        segment_id: LineSegmentId::new(weaverail_model_id(99)),
+                        is_reversed: false,
+                    },
+                }],
+                properties: ExtensionProperty::new(),
+            },
+        );
+        assert_eq!(project.validate(), Err(ModelError::ObjectNotFound));
+        assert_eq!(
+            project.validate_diagram_view_settings(view_id),
+            Err(ModelError::ObjectNotFound)
+        );
+    }
+
+    #[test]
+    fn references_to_collects_railway_and_view_references() {
+        let (mut project, station_id, track_id) = project_with_track();
+        let segment_id = LineSegmentId::new(weaverail_model_id(3));
+        let view_id = DiagramViewSettingsId::new(weaverail_model_id(4));
+        project
+            .railway
+            .add_segment(LineSegment::new(segment_id, station_id, station_id))
+            .unwrap();
+        project.views.diagram_views.insert(
+            view_id,
+            DiagramViewSettings {
+                id: view_id,
+                name: "標準".to_string(),
+                segments: vec![DiagramViewSegment::StationBetween {
+                    segment: SegmentRef {
+                        segment_id,
+                        is_reversed: false,
+                    },
+                }],
+                properties: ExtensionProperty::new(),
+            },
+        );
+
+        let station_refs = project.references_to(ObjectId::from(station_id));
+        assert!(
+            station_refs
+                .iter()
+                .any(|reference| reference.source == ObjectId::from(track_id))
+        );
+
+        let segment_refs = project.references_to(ObjectId::from(segment_id));
+        assert!(segment_refs.iter().any(|reference| {
+            reference.source == ObjectId::new(ObjectKind::DiagramViewSettings, 4)
+        }));
+
+        assert!(project.is_referenced(ObjectId::from(segment_id)));
+        assert!(!project.is_referenced(ObjectId::new(ObjectKind::Train, 123)));
+    }
+
+    #[test]
+    fn stats_counts_each_collection() {
+        let (mut project, station_id, track_id) = project_with_track();
+        let segment_id = LineSegmentId::new(weaverail_model_id(3));
+        project
+            .railway
+            .add_segment(LineSegment::new(segment_id, station_id, station_id))
+            .unwrap();
+
+        let stats = project.stats();
+        assert_eq!(stats.station_count, 1);
+        assert_eq!(stats.track_count, 1);
+        assert_eq!(stats.segment_count, 1);
+        assert_eq!(stats.line_count, 0);
+        assert_eq!(stats.train_type_count, 0);
+        assert_eq!(stats.template_train_count, 0);
+        assert_eq!(stats.timetable_count, 0);
+        assert_eq!(stats.train_count, 0);
+        assert_eq!(stats.diagram_view_count, 0);
+        assert!(stats.stack_memory_bytes > 0);
+        assert_eq!(
+            stats.total_memory_bytes,
+            stats.stack_memory_bytes + stats.heap_memory_bytes
+        );
+        let _ = track_id;
+    }
+
+    #[test]
+    fn project_properties_are_manageable() {
+        let mut project = WeaverailProject::default();
+        let value = Heddle::String("demo".to_string());
+
+        assert!(project.set_property("name", value.clone()).is_none());
+        assert_eq!(project.get_property("name"), Some(&value));
+        assert_eq!(project.remove_property("name"), Some(value));
+        assert!(project.get_property("name").is_none());
+    }
+
+    #[test]
+    fn diagram_view_validation_matches_view_contract() {
+        let (mut project, station_id, _) = project_with_track();
+        let segment_id = LineSegmentId::new(weaverail_model_id(3));
+        let view_id = DiagramViewSettingsId::new(weaverail_model_id(4));
+        project
+            .railway
+            .add_segment(LineSegment::new(segment_id, station_id, station_id))
+            .unwrap();
+        project.views.diagram_views.insert(
+            view_id,
+            DiagramViewSettings {
+                id: view_id,
+                name: "標準".to_string(),
+                segments: vec![diagram_view_settings::DiagramViewSegment::Black { scale: 1.0 }],
+                properties: ExtensionProperty::new(),
+            },
+        );
+
+        assert!(project.validate().is_ok());
+        assert!(
+            project
+                .validate_diagram_view_settings(DiagramViewSettingsId::new(
+                    weaverail_model_id(99)
+                ))
+                .is_err()
+        );
+    }
+}
+

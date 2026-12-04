@@ -1,3 +1,5 @@
+//! ディレクトリ形式の Weaverail プロジェクトファイルを読み書きするモジュール。
+
 use std::path::{Path, PathBuf};
 
 use indexmap::IndexMap;
@@ -92,6 +94,10 @@ pub fn read_file(path: &Path) -> Result<WeaverailProject, WeaverailIoError> {
     project.railway.lines = read_ron(&path.join(paths.lines_path))?;
     project.railway.train_types = read_ron(&path.join(paths.train_types_path))?;
     project.railway.template_trains = read_ron(&path.join(paths.template_trains_path))?;
+    let headway_path = path.join(paths.headway_path);
+    if headway_path.exists() {
+        project.railway.headway = read_ron(&headway_path)?;
+    }
     project.railway.timetables =
         read_collection_dir::<Timetable, TimetableId>(&path.join(paths.timetables_dir))?;
 
@@ -151,6 +157,7 @@ pub fn write_file(path: &PathBuf, project: &WeaverailProject) -> Result<(), Weav
         &path.join(paths.template_trains_path),
         &project.railway.template_trains,
     )?;
+    write_ron(&path.join(paths.headway_path), &project.railway.headway)?;
     write_ron(
         &path.join(paths.diagram_views_path),
         &project.views.diagram_views,

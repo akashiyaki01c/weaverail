@@ -2,6 +2,7 @@
 
 /// `WeaverailProject` の規模とメモリ概算
 #[derive(Clone, PartialEq, Debug, Default)]
+/// `WeaverailProject` の規模とメモリ概算。
 pub struct ProjectStats {
     /// 駅数
     pub station_count: usize,

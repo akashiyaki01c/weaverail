@@ -1,3 +1,5 @@
+//! RON + zstd 圧縮形式の Weaverail プロジェクトファイルを読み書きするモジュール。
+
 use std::{
     fs::File,
     io::{self, Read, Write},

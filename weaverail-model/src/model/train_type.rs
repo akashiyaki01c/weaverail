@@ -35,6 +35,7 @@ pub struct TrainType {
     pub properties: ExtensionProperty,
 }
 impl TrainType {
+    /// 列車種別を作成する。
     pub fn new(id: TrainTypeId, name: &str) -> Self {
         Self {
             id,
