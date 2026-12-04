@@ -381,6 +381,47 @@ fn execute_quickjs(
                 .map_err(|error| error.to_string())?;
         }
 
+        {
+            let root = Arc::clone(&working_root);
+            globals.set("_weaverailLinesList", Func::from(MutFn::from(move || -> rquickjs::Result<String> {
+                let root = root.lock().map_err(|_| js_error("Model lock failed"))?;
+                let values: Vec<_> = root.railway.lines.values().cloned().collect();
+                serde_json::to_string(&values).map_err(|e| js_error(format!("Failed to serialize lines: {e}")))
+            }))).map_err(|e| e.to_string())?;
+        }
+        {
+            let root = Arc::clone(&working_root);
+            globals.set("_weaverailTrainTypesList", Func::from(MutFn::from(move || -> rquickjs::Result<String> {
+                let root = root.lock().map_err(|_| js_error("Model lock failed"))?;
+                let values: Vec<_> = root.railway.train_types.values().cloned().collect();
+                serde_json::to_string(&values).map_err(|e| js_error(format!("Failed to serialize train_types: {e}")))
+            }))).map_err(|e| e.to_string())?;
+        }
+        {
+            let root = Arc::clone(&working_root);
+            globals.set("_weaverailTemplateTrainsList", Func::from(MutFn::from(move || -> rquickjs::Result<String> {
+                let root = root.lock().map_err(|_| js_error("Model lock failed"))?;
+                let values: Vec<_> = root.railway.template_trains.values().cloned().collect();
+                serde_json::to_string(&values).map_err(|e| js_error(format!("Failed to serialize template_trains: {e}")))
+            }))).map_err(|e| e.to_string())?;
+        }
+        {
+            let root = Arc::clone(&working_root);
+            globals.set("_weaverailTimetablesList", Func::from(MutFn::from(move || -> rquickjs::Result<String> {
+                let root = root.lock().map_err(|_| js_error("Model lock failed"))?;
+                let values: Vec<_> = root.railway.timetables.values().cloned().collect();
+                serde_json::to_string(&values).map_err(|e| js_error(format!("Failed to serialize timetables: {e}")))
+            }))).map_err(|e| e.to_string())?;
+        }
+        {
+            let root = Arc::clone(&working_root);
+            globals.set("_weaverailTrainsList", Func::from(MutFn::from(move || -> rquickjs::Result<String> {
+                let root = root.lock().map_err(|_| js_error("Model lock failed"))?;
+                let values: Vec<_> = root.railway.trains.values().cloned().collect();
+                serde_json::to_string(&values).map_err(|e| js_error(format!("Failed to serialize trains: {e}")))
+            }))).map_err(|e| e.to_string())?;
+        }
+
         let api = r#"
 if (typeof _scriptOutput === "undefined") {
   var _scriptOutput = [];
@@ -410,7 +451,12 @@ var weaverail = {
         create: input => JSON.parse(_weaverailTracksCreate(JSON.stringify(input))),
         update: (id, input) => JSON.parse(_weaverailTracksUpdate(id, JSON.stringify(input))),
         remove: id => _weaverailTracksRemove(id)
-      }
+      },
+      lines: { list: () => JSON.parse(_weaverailLinesList()), get: id => JSON.parse(_weaverailLinesList()).find(v => v.id === id) },
+      trainTypes: { list: () => JSON.parse(_weaverailTrainTypesList()), get: id => JSON.parse(_weaverailTrainTypesList()).find(v => v.id === id) },
+      templateTrains: { list: () => JSON.parse(_weaverailTemplateTrainsList()), get: id => JSON.parse(_weaverailTemplateTrainsList()).find(v => v.id === id) },
+      timetables: { list: () => JSON.parse(_weaverailTimetablesList()), get: id => JSON.parse(_weaverailTimetablesList()).find(v => v.id === id) },
+      trains: { list: () => JSON.parse(_weaverailTrainsList()), get: id => JSON.parse(_weaverailTrainsList()).find(v => v.id === id) }
     }
   }
 };
@@ -490,25 +536,38 @@ pub async fn run_script(
         .map_err(|_| CommandError::MutexLockError)?;
     let old_root = state.command_manager.project.clone();
 
+    let old_version = old_root.version;
     match execute_quickjs(&source, &old_root, Duration::from_secs(30), &mut session) {
         Ok((new_root, changed_objects, output)) => {
-            state
+            match state
                 .command_manager
-                .execute(Box::new(ScriptCommand::new(old_root, new_root)))?;
-            Ok(ScriptExecutionResult {
-                success: true,
-                output,
-                changed_objects,
-                project_version: state.command_manager.project.version,
-                elapsed_ms: started.elapsed().as_millis().min(u64::MAX as u128) as u64,
-                error: None,
-            })
+                .execute(Box::new(ScriptCommand::new(old_root, new_root))) {
+                Ok(()) => Ok(ScriptExecutionResult {
+                    success: true,
+                    output,
+                    changed_objects,
+                    project_version: state.command_manager.project.version,
+                    elapsed_ms: started.elapsed().as_millis().min(u64::MAX as u128) as u64,
+                    error: None,
+                }),
+                Err(error) => Ok(ScriptExecutionResult {
+                    success: false,
+                    output,
+                    changed_objects,
+                    project_version: old_version,
+                    elapsed_ms: started.elapsed().as_millis().min(u64::MAX as u128) as u64,
+                    error: Some(ScriptError {
+                        kind: "command-error".to_string(),
+                        message: error.to_string(),
+                    }),
+                }),
+            }
         }
         Err(error) => Ok(ScriptExecutionResult {
             success: false,
             output: String::new(),
             changed_objects: 0,
-            project_version: old_root.version,
+            project_version: old_version,
             elapsed_ms: started.elapsed().as_millis().min(u64::MAX as u128) as u64,
             error: Some(ScriptError {
                 kind: "execution-error".to_string(),

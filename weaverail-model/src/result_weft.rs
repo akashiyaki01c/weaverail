@@ -133,4 +133,6 @@ pub struct WeftTempStore {
     pub times: Vec<Time>,
     /// 計算元プロジェクトのバージョン
     pub version: u32,
+    /// 計算対象の時刻表 ID
+    pub timetable_id: crate::model::timetable::TimetableId,
 }

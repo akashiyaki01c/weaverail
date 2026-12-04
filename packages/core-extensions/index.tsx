@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Group, Text } from "@mantine/core";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useProjectEvents } from "../app/src/useProjectEvents";
-import type { ProjectFileInfo } from "@weaverail/api";
+import type { ProjectFileInfo, ValidationReportDto } from "@weaverail/api";
 import { TestViwer } from "./TestViewer";
 
 export * from "./StationViewer";
@@ -14,12 +14,14 @@ export * from "./TrainTypeViewer";
 export * from "./TemplateTrainViewer";
 export * from "./TemplateTrainSegmentInspector";
 export * from "./TimetableViewer";
+export * from "./TrainViewer";
 export * from "./ScriptConsoleExtension";
 
 function ProjectToolbar() {
   const { manager } = useExtensionManager();
   const [info, setInfo] = useState<ProjectFileInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [validation, setValidation] = useState<ValidationReportDto | null>(null);
 
   const reload = async () => {
     try {
@@ -32,13 +34,24 @@ function ProjectToolbar() {
   useEffect(() => { void reload(); }, []);
   useProjectEvents(() => { void reload(); });
 
+  const formatError = (e: unknown) => {
+    if (typeof e === "string") return e;
+    if (e && typeof e === "object") {
+      const any = e as Record<string, unknown>;
+      if (typeof any.Message === "string") return any.Message;
+      if (typeof any.message === "string") return any.message;
+      return JSON.stringify(e);
+    }
+    return String(e);
+  };
+
   const run = async (fn: () => Promise<unknown>) => {
     try {
       setError(null);
       await fn();
       await reload();
     } catch (e) {
-      setError(String(e));
+      setError(formatError(e));
     }
   };
 
@@ -55,7 +68,24 @@ function ProjectToolbar() {
         <Button size="xs" variant="light" onClick={() => void run(() => manager.api.ops.saveProjectAs())}>別名で保存</Button>
       </Group>
       <Text size="xs" c="dimmed">{name}{dirty}</Text>
-      {error && <Text size="xs" c="red">{error}</Text>}
+      <Group gap="xs" mb="xs">
+        <Button size="xs" variant="subtle" onClick={() => void run(async () => setValidation(await manager.api.ops.validateProject()))}>検証</Button>
+        {validation && <Text size="xs" c={validation.ok ? "green" : "red"}>{(() => {
+          const errors = validation.diagnostics.filter(d => d.level === "Error").length;
+          const warnings = validation.diagnostics.filter(d => d.level === "Warning").length;
+          return validation.ok ? `問題なし（警告 ${warnings} 件）` : `エラー ${errors} 件 / 警告 ${warnings} 件`;
+        })()}</Text>}
+      </Group>
+      {validation && validation.diagnostics.length > 0 && (
+        <div style={{ maxHeight: 160, overflow: "auto", fontSize: 12 }}>
+          {validation.diagnostics.slice(0, 50).map((d, i) => (
+            <div key={i} style={{ color: d.level === "Error" ? "crimson" : "#b26a00" }}>
+              [{d.level}] {d.message}{d.path ? ` (${d.path})` : ""}
+            </div>
+          ))}
+        </div>
+      )}
+      {error && <Text size="xs" c="red" style={{ whiteSpace: "pre-wrap" }}>{error}</Text>}
     </div>
   );
 }

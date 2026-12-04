@@ -10,6 +10,7 @@ export * from "./line";
 export * from "./trainType";
 export * from "./timetable";
 export * from "./templateTrain";
+export * from "./train";
 
 export interface WeaverailApi {
 	readonly ops: WeaverailOpsApi;

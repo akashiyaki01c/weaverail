@@ -5,12 +5,26 @@ import { LineApi } from "./line";
 import { TrainTypeApi } from "./trainType";
 import { TimetableApi } from "./timetable";
 import { TemplateTrainApi } from "./templateTrain";
+import { TrainApi } from "./train";
 
 export interface ProjectFileInfo {
   path: string | null;
   version: number;
   saved_version: number;
   dirty: boolean;
+}
+
+export interface DiagnosticDto {
+  level: string;
+  rule_id: string;
+  rule_description: string;
+  message: string;
+  path: string | null;
+}
+
+export interface ValidationReportDto {
+  ok: boolean;
+  diagnostics: DiagnosticDto[];
 }
 
 export interface WeaverailOpsApi {
@@ -24,12 +38,15 @@ export interface WeaverailOpsApi {
   readonly trainType: TrainTypeApi;
   readonly timetable: TimetableApi;
   readonly templateTrain: TemplateTrainApi;
+  readonly train: TrainApi;
   getProjectFileInfo(): Promise<ProjectFileInfo>;
   newProject(): Promise<ProjectFileInfo>;
   openProject(): Promise<ProjectFileInfo | null>;
   openProjectFolder(): Promise<ProjectFileInfo | null>;
+  openProjectPath(path: string): Promise<ProjectFileInfo>;
   saveProject(): Promise<ProjectFileInfo>;
   saveProjectAs(): Promise<ProjectFileInfo | null>;
+  validateProject(): Promise<ValidationReportDto>;
 }
 
 /** WeaverailのAPI群を表すオブジェクト */
@@ -55,6 +72,7 @@ export class WeaverailOpsApiObject implements WeaverailOpsApi {
   readonly trainType: TrainTypeApi;
   readonly timetable: TimetableApi;
   readonly templateTrain: TemplateTrainApi;
+  readonly train: TrainApi;
 
   public async getProjectFileInfo(): Promise<ProjectFileInfo> {
     return await invoke("get_project_file_info");
@@ -68,11 +86,17 @@ export class WeaverailOpsApiObject implements WeaverailOpsApi {
   public async openProjectFolder(): Promise<ProjectFileInfo | null> {
     return await invoke("open_project_folder_dialog");
   }
+  public async openProjectPath(path: string): Promise<ProjectFileInfo> {
+    return await invoke("open_project_path", { path });
+  }
   public async saveProject(): Promise<ProjectFileInfo> {
     return await invoke("save_project");
   }
   public async saveProjectAs(): Promise<ProjectFileInfo | null> {
     return await invoke("save_project_as_dialog");
+  }
+  public async validateProject(): Promise<ValidationReportDto> {
+    return await invoke("validate_project");
   }
 
   constructor() {
@@ -81,5 +105,6 @@ export class WeaverailOpsApiObject implements WeaverailOpsApi {
     this.trainType = new TrainTypeApi();
     this.timetable = new TimetableApi();
     this.templateTrain = new TemplateTrainApi();
+    this.train = new TrainApi();
   }
 }

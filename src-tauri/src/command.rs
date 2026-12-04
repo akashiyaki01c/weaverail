@@ -25,7 +25,9 @@ pub mod script;
 pub mod station;
 pub mod template_train;
 pub mod timetable;
+pub mod train;
 pub mod train_type;
+pub mod validation;
 pub mod weave;
 
 /// Tauri のイベント通知を行う [`EventEmitter`] の実装。
@@ -108,9 +110,8 @@ pub async fn get_svg(
     let result_svg = &mut result_svg
         .lock()
         .map_err(|_| CommandError::MutexLockError)?;
-    if result_svg.is_some() {
-        let cached = result_svg.as_ref().unwrap();
-        if cached.version == root.version {
+    if let Some(cached) = result_svg.as_ref() {
+        if cached.version == root.version && cached.timetable_id == timetable_id {
             let coords = warp_coords(root, view_settings_id)?;
             let result = warp_rail::get_svg(
                 root,
@@ -152,6 +153,7 @@ pub async fn get_svg(
         node_array,
         times,
         version: root.version,
+        timetable_id,
     });
 
     let duration = start.elapsed();

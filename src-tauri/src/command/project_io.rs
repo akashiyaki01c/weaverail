@@ -26,22 +26,44 @@ fn info(state: &AppState) -> ProjectFileInfo {
     }
 }
 
+fn format_validation_report(report: &weaverail_operation::validation::ValidationReport) -> String {
+    let mut lines = Vec::new();
+    for d in report.errors().take(20) {
+        lines.push(format!("[Error] {}{}{}", d.rule_id, if d.message.is_empty() { "" } else { ": " }, d.message));
+        if let Some(path) = &d.path {
+            lines.push(format!("  at {path}"));
+        }
+    }
+    let error_count = report.errors().count();
+    let warning_count = report.warnings().count();
+    if lines.is_empty() {
+        format!("Validation failed (errors={error_count}, warnings={warning_count})")
+    } else {
+        format!("Validation failed (errors={error_count}, warnings={warning_count})\n{}", lines.join("\n"))
+    }
+}
+
 fn read_project(path: &PathBuf) -> Result<WeaverailProject, CommandError> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    match ext {
+    let project = match ext {
         "wvr" => weaverail_io::ron_compressed_zstd::read_file(path)
-            .map_err(|e| CommandError::Message(e.to_string())),
+            .map_err(|e| CommandError::Message(e.to_string()))?,
         "wvd" | "" => {
-            // treat as directory format if directory
             if path.is_dir() {
                 weaverail_io::directory::read_file(path)
-                    .map_err(|e| CommandError::Message(e.to_string()))
+                    .map_err(|e| CommandError::Message(e.to_string()))?
             } else {
-                Err(CommandError::Message("Unsupported file extension".to_string()))
+                return Err(CommandError::Message("Unsupported file extension".to_string()));
             }
         }
-        _ => Err(CommandError::Message("Unsupported file extension".to_string())),
+        _ => return Err(CommandError::Message("Unsupported file extension".to_string())),
+    };
+
+    let report = weaverail_operation::validate_project(&project);
+    if !report.is_ok() {
+        return Err(CommandError::Message(format_validation_report(&report)));
     }
+    Ok(project)
 }
 
 fn write_project(path: &PathBuf, project: &WeaverailProject) -> Result<(), CommandError> {
@@ -105,6 +127,22 @@ pub async fn open_project_dialog(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn open_project_path(
+    path: String,
+    state: tauri::State<'_, Mutex<AppState>>,
+    result_svg: tauri::State<'_, Mutex<Option<weaverail_model::result_weft::WeftTempStore>>>,
+) -> Result<ProjectFileInfo, CommandError> {
+    let path = PathBuf::from(path);
+    let project = read_project(&path)?;
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state.command_manager.load_project(project, Some(path));
+    state.command_manager.emitter.emit(EmitEventType::ScriptExecuted, "");
+    invalidate_weft_cache(result_svg.inner())?;
+    Ok(info(&state))
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn open_project_folder_dialog(
     _app: AppHandle,
     state: tauri::State<'_, Mutex<AppState>>,
@@ -116,8 +154,7 @@ pub async fn open_project_folder_dialog(
         .await;
     let Some(folder) = picked else { return Ok(None); };
     let path = folder.path().to_path_buf();
-    let project = weaverail_io::directory::read_file(&path)
-        .map_err(|e| CommandError::Message(e.to_string()))?;
+    let project = read_project(&path)?;
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
     state.command_manager.load_project(project, Some(path));
     state.command_manager.emitter.emit(EmitEventType::ScriptExecuted, "");

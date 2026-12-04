@@ -14,6 +14,7 @@ import {
   StationViewerExtension,
   TrackInspectorExtension,
   TimetableViewerExtension,
+  TrainViewerExtension,
   TemplateTrainViewerExtension,
   TemplateTrainSegmentInspectorExtension,
   TrainTypeViewerExtension,
@@ -107,6 +108,7 @@ function App() {
       manager.addExtension(new TemplateTrainViewerExtension()),
       manager.addExtension(new TemplateTrainSegmentInspectorExtension()),
       manager.addExtension(new TimetableViewerExtension()),
+      manager.addExtension(new TrainViewerExtension()),
       manager.addExtension(new ScriptConsoleExtension()),
       manager.addExtension(new DiagramViewerExtension()),
     ]).catch((error: unknown) => {

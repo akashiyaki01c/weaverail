@@ -1,9 +1,11 @@
 import { WeaverailExtension } from "@weaverail/extensions";
 import { WeaverailApi } from "@weaverail/api";
 import { useExtensionManager } from "../app/src/ExtensionContext";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LineSegmentId, ResultSvg, StationId, TrainId } from "@weaverail/types";
-import { Button } from "@mantine/core";
+import { Button, Group, NativeSelect, Text } from "@mantine/core";
+import { useProjectEvents } from "../app/src/useProjectEvents";
+import { useSelection } from "../app/src/SelectionContext";
 
 interface ViewSettings {
   scale_x: number;
@@ -18,11 +20,15 @@ interface ViewerProps {
 
 function DiagramViewer({ viewSettings }: ViewerProps) {
   const { manager } = useExtensionManager();
+  const { selection } = useSelection();
   const outerRef = useRef<HTMLDivElement>(undefined);
   const svgRef = useRef<SVGElement>(undefined);
   const [timetableId, setTimetableId] = useState("");
   const [diagramViewSettingsId, setDiagramViewSettingsId] = useState("");
+  const [timetableOptions, setTimetableOptions] = useState<{value:string;label:string}[]>([]);
+  const [viewOptions, setViewOptions] = useState<{value:string;label:string}[]>([]);
   const [svg, setSvg] = useState<ResultSvg>();
+  const [error, setError] = useState<string | null>(null);
   const [warp, setWarp] = useState<{
     [x: LineSegmentId]: {
       upper_y: number;
@@ -55,56 +61,72 @@ function DiagramViewer({ viewSettings }: ViewerProps) {
     24 * 60 * 60,
   ]);
   const waiting = useRef(false);
-  const [inited, setInited] = useState(false);
   const [selectedTrainId, setSelectedTrainId] = useState<TrainId>();
 
-  useEffect(() => {
-    (async () => {
-      const project = await manager.api.data.getProject();
-      console.log(project);
-      const timetableId = Object.keys(project.railway.timetables)[0];
-      setTimetableId(timetableId);
+  const loadChoices = useCallback(async () => {
+    const project = await manager.api.data.getProject();
+    const timetables = Object.values(project.railway.timetables).map((t) => ({ value: t.id, label: t.name || t.id }));
+    const views = Object.values(project.views.diagram_views).map((v) => ({ value: v.id, label: v.id }));
+    setTimetableOptions(timetables);
+    setViewOptions(views);
+    setTimetableId((current) => {
+      if (current && timetables.some((t) => t.value === current)) return current;
+      return timetables[0]?.value ?? "";
+    });
+    setDiagramViewSettingsId((current) => {
+      if (current && views.some((v) => v.value === current)) return current;
+      return views[0]?.value ?? "";
+    });
+  }, [manager]);
 
-      const diagramViewSettingsId = Object.keys(project.views.diagram_views)[0];
-      setDiagramViewSettingsId(diagramViewSettingsId);
-      setSvg(
-        await manager.api.data.getSvg(
-          timetableId,
-          diagramViewSettingsId,
-          viewSettings,
-          Math.max(0, timeRange[0] - 30 * 60),
-          Math.max(0, timeRange[1] + 30 * 60),
-        ),
-      );
-      const warp = await manager.api.data.getWarpCoords(diagramViewSettingsId);
-      console.log("WARP: ", warp);
-      setWarp(warp);
+  const reloadWarp = useCallback(async () => {
+    if (!diagramViewSettingsId) {
+      setWarp(undefined);
+      setWarpSta(undefined);
+      return;
+    }
+    try {
+      const [nextWarp, nextWarpSta] = await Promise.all([
+        manager.api.data.getWarpCoords(diagramViewSettingsId),
+        manager.api.data.getWarpStations(diagramViewSettingsId),
+      ]);
+      setWarp(nextWarp);
+      setWarpSta(nextWarpSta);
+    } catch (e) {
+      setError(String(e));
+    }
+  }, [manager, diagramViewSettingsId]);
 
-      const warpSta = await manager.api.data.getWarpStations(
+  const reloadSvg = useCallback(async () => {
+    if (!timetableId || !diagramViewSettingsId) {
+      setSvg(undefined);
+      return;
+    }
+    try {
+      setError(null);
+      const nextSvg = await manager.api.data.getSvg(
+        timetableId,
         diagramViewSettingsId,
+        viewSettings,
+        Math.max(0, timeRange[0] - 30 * 60),
+        Math.max(0, timeRange[1] + 30 * 60),
       );
-      console.log("WARP_STA: ", warpSta);
-      setWarpSta(warpSta);
-      setInited(true);
-    })();
-  }, []);
+      setSvg(nextSvg);
+    } catch (e) {
+      setError(String(e));
+    }
+  }, [manager, timetableId, diagramViewSettingsId, viewSettings, timeRange]);
+
+  useEffect(() => { void loadChoices(); }, [loadChoices]);
+  useEffect(() => { void reloadWarp(); }, [reloadWarp]);
+  useEffect(() => { void reloadSvg(); }, [reloadSvg]);
+  useProjectEvents(() => { void loadChoices(); void reloadWarp(); void reloadSvg(); });
 
   useEffect(() => {
-    (async () => {
-      if (!inited) {
-        return;
-      }
-      setSvg(
-        await manager.api.data.getSvg(
-          timetableId,
-          diagramViewSettingsId,
-          viewSettings,
-          Math.max(0, timeRange[0] - 30 * 60),
-          Math.max(0, timeRange[1] + 30 * 60),
-        ),
-      );
-    })();
-  }, [timeRange]);
+    if (selection?.kind === "timetable") {
+      setTimetableId(selection.id);
+    }
+  }, [selection]);
 
   const stationAxis = [];
   for (const key in warp) {
@@ -204,15 +226,23 @@ function DiagramViewer({ viewSettings }: ViewerProps) {
     const startTime = startCoords / viewSettings.scale_x;
     const endTime = startTime + (outerRect?.width || 0) / viewSettings.scale_x;
     console.log([toTimeString(startTime), toTimeString(endTime)]);
-    setTimeRange([Math.floor(startTime), Math.ceil(endTime)]);
+    const next: [number, number] = [Math.floor(startTime), Math.ceil(endTime)];
+    // Avoid feedback loop: only refetch when the visible range changes materially.
+    setTimeRange((prev) => (Math.abs(prev[0]-next[0]) < 60 && Math.abs(prev[1]-next[1]) < 60 ? prev : next));
 
     setTimeout(() => {
       waiting.current = false;
-    }, 50);
+    }, 150);
   };
 
   return (
     <>
+      <Group p="xs" gap="sm" align="end">
+        <NativeSelect label="時刻表" data={timetableOptions.length ? timetableOptions : [{ value: "", label: "(なし)" }]} value={timetableId} onChange={(e) => setTimetableId(e.currentTarget.value)} />
+        <NativeSelect label="ビュー" data={viewOptions.length ? viewOptions : [{ value: "", label: "(なし)" }]} value={diagramViewSettingsId} onChange={(e) => setDiagramViewSettingsId(e.currentTarget.value)} />
+        <Button size="xs" variant="light" onClick={() => { void reloadWarp(); void reloadSvg(); }}>再描画</Button>
+        {error && <Text size="xs" c="red" style={{ whiteSpace: "pre-wrap" }}>{error}</Text>}
+      </Group>
       <div
         onScroll={onScroll}
         onScrollEnd={onScroll}
