@@ -1,6 +1,5 @@
 [workspace]
 members = ["src-tauri", "warp-rail", "weaverail-io", "weaverail-model", "weaverail-object", "weaverail-operation", "weaverail-testdata", "weft-rail"]
-default-members = ["src-tauri"]
 resolver = "3"
 
 [profile.dev]
