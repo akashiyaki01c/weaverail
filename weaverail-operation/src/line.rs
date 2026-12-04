@@ -1,6 +1,6 @@
 use weaverail_model::{
     error::ModelError,
-    model::{WeaverailProject, Line, LineId, LineSegment, LineSegmentId, SegmentRef, Station},
+    model::{Line, LineId, LineSegment, LineSegmentId, SegmentRef, Station, WeaverailProject},
 };
 
 /// 路線を `WeaverailProject` に追加する。
@@ -37,7 +37,8 @@ pub fn push_back_line_segment(
     segment_id: LineSegmentId,
     is_reversed: bool,
 ) -> Result<(), ModelError> {
-    root.railway.push_back_line_segment(line_id, segment_id, is_reversed)
+    root.railway
+        .push_back_line_segment(line_id, segment_id, is_reversed)
 }
 
 /// 路線の先頭に駅間を追加する。
@@ -47,7 +48,8 @@ pub fn push_front_line_segment(
     segment_id: LineSegmentId,
     is_reversed: bool,
 ) -> Result<(), ModelError> {
-    root.railway.push_front_line_segment(line_id, segment_id, is_reversed)
+    root.railway
+        .push_front_line_segment(line_id, segment_id, is_reversed)
 }
 
 /// 路線の末尾の駅間参照を取り出す。
@@ -72,19 +74,25 @@ pub fn find_segment_by_name<'a>(
     start_station_name: &str,
     end_station_name: &str,
 ) -> Result<&'a SegmentRef, ModelError> {
-    root.railway.find_segment_by_name(start_station_name, end_station_name)
+    root.railway
+        .find_segment_by_name(start_station_name, end_station_name)
 }
 
 /// 路線の整合性を検証する。
 ///
 /// 参照されている駅間が存在しない場合は `ModelError::ObjectNotFound` を返す。
 pub fn validate_line(root: &WeaverailProject, line_id: LineId) -> Result<(), ModelError> {
-        let report = crate::validation::Validator::with_default_rules().validate_scope(
+    let report = crate::validation::Validator::with_default_rules().validate_scope(
         root,
-        crate::validation::ValidationScope::Object(weaverail_model::identity::ObjectId::from(line_id)),
+        crate::validation::ValidationScope::Object(weaverail_model::identity::ObjectId::from(
+            line_id,
+        )),
     );
     let prefix = format!("railway.lines[{line_id}]");
-    if report.errors().any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix))) {
+    if report
+        .errors()
+        .any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix)))
+    {
         return Err(ModelError::ObjectNotFound);
     }
     root.railway
@@ -125,9 +133,12 @@ mod tests {
         let line_id = LineId::new(WeaverailId::new(1));
         let segment_id = LineSegmentId::new(WeaverailId::new(2));
 
-        root.railway.add_station(Station::new(start, "梅田")).unwrap();
+        root.railway
+            .add_station(Station::new(start, "梅田"))
+            .unwrap();
         root.railway.add_station(Station::new(end, "大阪")).unwrap();
-        root.railway.add_segment(LineSegment::new(segment_id, start, end))
+        root.railway
+            .add_segment(LineSegment::new(segment_id, start, end))
             .unwrap();
         add_line(&mut root, Line::new(line_id, "神明線", &[])).unwrap();
 

@@ -1,6 +1,6 @@
 use weaverail_model::{
     error::ModelError,
-    model::{WeaverailProject, Station, StationId},
+    model::{Station, StationId, WeaverailProject},
 };
 
 /// `WeaverailProject` に新しい駅を追加する。
@@ -23,7 +23,10 @@ pub fn delete_station(
 /// 駅名から駅を探索する。
 ///
 /// 検索結果は `&Station` の参照として返し、見つからなければ `None` を返す。
-pub fn find_station_by_name<'a>(root: &'a WeaverailProject, station_name: &str) -> Option<&'a Station> {
+pub fn find_station_by_name<'a>(
+    root: &'a WeaverailProject,
+    station_name: &str,
+) -> Option<&'a Station> {
     root.railway.find_station_by_name(station_name)
 }
 
@@ -49,9 +52,11 @@ mod tests {
     #[test]
     fn operation_find_station_by_name_matches_model_behavior() {
         let mut root = WeaverailProject::default();
-        root.railway.add_station(Station::new(StationId::new(WeaverailId::new(1)), "京都"))
+        root.railway
+            .add_station(Station::new(StationId::new(WeaverailId::new(1)), "京都"))
             .unwrap();
-        root.railway.add_station(Station::new(StationId::new(WeaverailId::new(2)), "大阪"))
+        root.railway
+            .add_station(Station::new(StationId::new(WeaverailId::new(2)), "大阪"))
             .unwrap();
 
         assert_eq!(find_station_by_name(&root, "京都").unwrap().name, "京都");

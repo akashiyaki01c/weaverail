@@ -56,7 +56,10 @@ pub fn sort_node(tmp_obj: &WeftTempObj) -> Result<Vec<usize>, ModelError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use weaverail_model::{model::Time, result_weft::{NodeId, WeftNode}};
+    use weaverail_model::{
+        model::Time,
+        result_weft::{NodeId, WeftNode},
+    };
 
     fn node(id: usize, edges: &[usize]) -> WeftNode {
         WeftNode {

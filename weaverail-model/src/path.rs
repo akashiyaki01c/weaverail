@@ -113,9 +113,7 @@ impl FromStr for ObjectPath {
 
         while !rest.is_empty() {
             if !rest.starts_with('.') && !rest.starts_with('[') {
-                let end = rest
-                    .find(|c| c == '.' || c == '[')
-                    .unwrap_or(rest.len());
+                let end = rest.find(|c| c == '.' || c == '[').unwrap_or(rest.len());
                 let name = &rest[..end];
                 if name.is_empty() {
                     return Err(PathError::Invalid(input.to_string()));
@@ -166,10 +164,7 @@ mod tests {
             &[
                 PathSegment::Root("RailwayData".to_string()),
                 PathSegment::Field("Stations".to_string()),
-                PathSegment::Object(ObjectId::new(
-                    crate::identity::ObjectKind::Station,
-                    1,
-                )),
+                PathSegment::Object(ObjectId::new(crate::identity::ObjectKind::Station, 1,)),
                 PathSegment::Field("Name".to_string()),
             ]
         );

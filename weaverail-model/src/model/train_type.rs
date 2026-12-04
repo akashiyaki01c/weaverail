@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::path::Heddle;
 use crate::{
     error::ModelError,
-    model::{RailwayData, ExtensionProperty, PropertiableObject},
+    model::{ExtensionProperty, PropertiableObject, RailwayData},
     weaverail_id,
 };
 

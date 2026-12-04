@@ -84,10 +84,14 @@ impl RailwayData {
     /// 運転時隔設定の参照先が存在するかを検証する。
     pub fn validate_headway(&self) -> Result<(), ModelError> {
         for station_id in self.headway.station_defaults.keys() {
-            self.stations.get(station_id).ok_or(ModelError::ObjectNotFound)?;
+            self.stations
+                .get(station_id)
+                .ok_or(ModelError::ObjectNotFound)?;
         }
         for (station_id, rules) in &self.headway.station_rules {
-            self.stations.get(station_id).ok_or(ModelError::ObjectNotFound)?;
+            self.stations
+                .get(station_id)
+                .ok_or(ModelError::ObjectNotFound)?;
             for rule in rules {
                 for segment_id in [rule.preceding_segment_id, rule.following_segment_id]
                     .into_iter()
@@ -101,7 +105,9 @@ impl RailwayData {
                     .into_iter()
                     .flatten()
                 {
-                    self.tracks.get(&track_id).ok_or(ModelError::ObjectNotFound)?;
+                    self.tracks
+                        .get(&track_id)
+                        .ok_or(ModelError::ObjectNotFound)?;
                 }
             }
         }
@@ -214,11 +220,7 @@ impl RailwayData {
         }
         for (id, train) in &self.trains {
             let source = ObjectId::from(*id);
-            push(
-                source,
-                ObjectId::from(train.timetable_id),
-                "timetable_id",
-            );
+            push(source, ObjectId::from(train.timetable_id), "timetable_id");
             for segment in &train.template_segments {
                 push(
                     source,

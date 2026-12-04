@@ -226,10 +226,7 @@ macro_rules! weaverail_id {
 
         impl From<$name> for $crate::identity::ObjectId {
             fn from(value: $name) -> Self {
-                $crate::identity::ObjectId::new(
-                    $crate::identity::ObjectKind::$kind,
-                    value.0.0,
-                )
+                $crate::identity::ObjectId::new($crate::identity::ObjectKind::$kind, value.0.0)
             }
         }
 
@@ -252,11 +249,8 @@ macro_rules! weaverail_id {
 
         impl $crate::dna::DnaObject for $name {
             fn dna() -> &'static $crate::dna::Dna {
-                const FIELDS: &[$crate::dna::FieldDna] = &[$crate::dna::FieldDna::new(
-                    "0",
-                    "value",
-                    "WeaverailId",
-                )];
+                const FIELDS: &[$crate::dna::FieldDna] =
+                    &[$crate::dna::FieldDna::new("0", "value", "WeaverailId")];
                 const DNA: $crate::dna::Dna =
                     $crate::dna::Dna::new(stringify!($name), stringify!($name), FIELDS);
                 &DNA

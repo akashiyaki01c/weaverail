@@ -9,7 +9,7 @@ use crate::path::Heddle;
 use crate::{
     error::ModelError,
     model::{
-        RailwayData, ExtensionProperty, PropertiableObject, line_segment::LineSegmentId,
+        ExtensionProperty, PropertiableObject, RailwayData, line_segment::LineSegmentId,
         segment_train_order::SegmentTrainOrder,
     },
     weaverail_id,

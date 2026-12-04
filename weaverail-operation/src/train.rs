@@ -1,6 +1,6 @@
 use weaverail_model::{
     error::ModelError,
-    model::{WeaverailProject, StationId, TemplateTrainSegment, Train, TrainId},
+    model::{StationId, TemplateTrainSegment, Train, TrainId, WeaverailProject},
 };
 
 /// 列車を新規追加する。
@@ -16,7 +16,10 @@ pub fn delete_train(root: &mut WeaverailProject, train_id: TrainId) -> Result<Tr
 }
 
 /// 列車が通過する駅 ID を順序付きで取得する。
-pub fn get_train_stations(root: &WeaverailProject, train: &Train) -> Result<Vec<StationId>, ModelError> {
+pub fn get_train_stations(
+    root: &WeaverailProject,
+    train: &Train,
+) -> Result<Vec<StationId>, ModelError> {
     root.railway.get_train_stations(train)
 }
 
@@ -30,12 +33,17 @@ pub fn get_train_segment(
 
 /// 列車の参照整合性を検証する。
 pub fn validate_train(root: &WeaverailProject, train_id: TrainId) -> Result<(), ModelError> {
-        let report = crate::validation::Validator::with_default_rules().validate_scope(
+    let report = crate::validation::Validator::with_default_rules().validate_scope(
         root,
-        crate::validation::ValidationScope::Object(weaverail_model::identity::ObjectId::from(train_id)),
+        crate::validation::ValidationScope::Object(weaverail_model::identity::ObjectId::from(
+            train_id,
+        )),
     );
     let prefix = format!("railway.trains[{train_id}]");
-    if report.errors().any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix))) {
+    if report
+        .errors()
+        .any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix)))
+    {
         return Err(ModelError::ObjectNotFound);
     }
     root.railway

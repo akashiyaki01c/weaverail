@@ -139,10 +139,7 @@ mod tests {
     #[test]
     fn nan_values_hash_canonically() {
         assert_eq!(hash(&Heddle::F32(f32::NAN)), hash(&Heddle::F32(-f32::NAN)));
-        assert_eq!(
-            hash(&Heddle::F64(f64::NAN)),
-            hash(&Heddle::F64(-f64::NAN))
-        );
+        assert_eq!(hash(&Heddle::F64(f64::NAN)), hash(&Heddle::F64(-f64::NAN)));
     }
 
     #[test]

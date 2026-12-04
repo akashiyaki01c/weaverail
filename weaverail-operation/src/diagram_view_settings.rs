@@ -1,6 +1,6 @@
 use weaverail_model::{
     error::ModelError,
-    model::{WeaverailProject, DiagramViewSettingsId},
+    model::{DiagramViewSettingsId, WeaverailProject},
 };
 
 /// ダイヤグラム表示設定の参照整合性を検証する。
@@ -30,9 +30,12 @@ mod tests {
         let segment_id = LineSegmentId::new(WeaverailId::new(3));
         let settings_id = DiagramViewSettingsId::new(WeaverailId::new(4));
 
-        root.railway.add_station(Station::new(start, "梅田")).unwrap();
+        root.railway
+            .add_station(Station::new(start, "梅田"))
+            .unwrap();
         root.railway.add_station(Station::new(end, "大阪")).unwrap();
-        root.railway.add_segment(LineSegment::new(segment_id, start, end))
+        root.railway
+            .add_segment(LineSegment::new(segment_id, start, end))
             .unwrap();
 
         let settings = DiagramViewSettings {

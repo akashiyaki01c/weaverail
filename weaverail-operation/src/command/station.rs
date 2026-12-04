@@ -110,7 +110,8 @@ impl Command for RenameStationCommand {
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let station = obj
-            .railway.stations
+            .railway
+            .stations
             .get_mut(&self.station_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_name = Some(station.name.to_string());
@@ -125,7 +126,8 @@ impl Command for RenameStationCommand {
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let station = obj
-            .railway.stations
+            .railway
+            .stations
             .get_mut(&self.station_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         if let Some(name) = &self.old_name {

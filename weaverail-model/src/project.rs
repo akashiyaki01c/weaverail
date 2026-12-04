@@ -71,10 +71,7 @@ impl WeaverailProject {
     /// 指定オブジェクトを参照している箇所を列挙する
     ///
     /// `railway` と `views` の参照をまとめて返す
-    pub fn references_to(
-        &self,
-        target: crate::identity::ObjectId,
-    ) -> Vec<ObjectReference> {
+    pub fn references_to(&self, target: crate::identity::ObjectId) -> Vec<ObjectReference> {
         let mut found = self.railway.references_to(target);
         found.extend(self.views.references_to(target));
         found
@@ -168,10 +165,10 @@ mod tests {
     fn validate_propagates_railway_error() {
         let mut project = WeaverailProject::default();
         let track_id = TrackId::new(weaverail_model_id(2));
-        project.railway.tracks.insert(
-            track_id,
-            Track::new(track_id, station_id(99), "1番線"),
-        );
+        project
+            .railway
+            .tracks
+            .insert(track_id, Track::new(track_id, station_id(99), "1番線"));
         assert_eq!(project.validate(), Err(ModelError::ObjectNotFound));
     }
 
@@ -300,11 +297,8 @@ mod tests {
         assert!(project.validate().is_ok());
         assert!(
             project
-                .validate_diagram_view_settings(DiagramViewSettingsId::new(
-                    weaverail_model_id(99)
-                ))
+                .validate_diagram_view_settings(DiagramViewSettingsId::new(weaverail_model_id(99)))
                 .is_err()
         );
     }
 }
-

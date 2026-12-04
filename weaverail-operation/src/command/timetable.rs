@@ -110,7 +110,8 @@ impl Command for RenameTimetableCommand {
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let timetable = obj
-            .railway.timetables
+            .railway
+            .timetables
             .get_mut(&self.timetable_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_name = Some(timetable.name.clone());
@@ -125,7 +126,8 @@ impl Command for RenameTimetableCommand {
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let timetable = obj
-            .railway.timetables
+            .railway
+            .timetables
             .get_mut(&self.timetable_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         if let Some(name) = &self.old_name {
@@ -173,7 +175,8 @@ impl Command for ChangeTrainOrderCommand {
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let timetable = obj
-            .railway.timetables
+            .railway
+            .timetables
             .get_mut(&self.timetable_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         let orders = timetable

@@ -6,7 +6,7 @@ use crate::path::Heddle;
 use crate::{
     error::ModelError,
     model::{
-        RailwayData, ExtensionProperty, PropertiableObject,
+        ExtensionProperty, PropertiableObject, RailwayData,
         station::{Station, StationId},
     },
     weaverail_id,

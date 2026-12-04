@@ -1,7 +1,4 @@
-use weaverail_model::{
-    event::EmitEventType,
-    model::WeaverailProject,
-};
+use weaverail_model::{event::EmitEventType, model::WeaverailProject};
 
 use super::{Command, CommandError, EventEmitter};
 
@@ -27,8 +24,8 @@ impl Command for ScriptCommand {
         obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        *obj = serde_json::from_slice(&self.new_root_json)
-            .map_err(|_| CommandError::Inconsistent)?;
+        *obj =
+            serde_json::from_slice(&self.new_root_json).map_err(|_| CommandError::Inconsistent)?;
         emitter.emit(EmitEventType::ScriptExecuted, "");
         Ok(())
     }
@@ -38,8 +35,8 @@ impl Command for ScriptCommand {
         obj: &mut WeaverailProject,
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
-        *obj = serde_json::from_slice(&self.old_root_json)
-            .map_err(|_| CommandError::Inconsistent)?;
+        *obj =
+            serde_json::from_slice(&self.old_root_json).map_err(|_| CommandError::Inconsistent)?;
         emitter.emit(EmitEventType::ScriptExecuted, "");
         Ok(())
     }

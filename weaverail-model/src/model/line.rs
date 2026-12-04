@@ -11,7 +11,7 @@ use crate::path::Heddle;
 use crate::{
     error::ModelError,
     model::{
-        RailwayData, ExtensionProperty, PropertiableObject,
+        ExtensionProperty, PropertiableObject, RailwayData,
         line_segment::{LineSegment, LineSegmentId},
         station::{Station, StationId},
     },

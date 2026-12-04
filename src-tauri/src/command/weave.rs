@@ -14,7 +14,7 @@ use weaverail_model::{
 };
 use weaverail_operation::{
     app::AppState,
-    command::{train::AddTrainCommand, CommandError, SetTrainOrderCommand},
+    command::{CommandError, SetTrainOrderCommand, train::AddTrainCommand},
 };
 use weft_rail::shuutle::plan_train_order;
 
@@ -26,7 +26,10 @@ pub async fn weave(
     state: tauri::State<'_, Mutex<AppState>>,
 ) -> Result<Vec<ResultWeftTrain>, CommandError> {
     let state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    Ok(weft_rail::weave(&state.command_manager.project, timetable_id)?)
+    Ok(weft_rail::weave(
+        &state.command_manager.project,
+        timetable_id,
+    )?)
 }
 
 /// テスト用に train を追加し、順序を設定する。

@@ -1,6 +1,6 @@
 use weaverail_model::{
     error::ModelError,
-    model::{WeaverailProject, Station, Track, TrackId},
+    model::{Station, Track, TrackId, WeaverailProject},
 };
 
 /// 1 つの番線を `WeaverailProject` に追加する。
@@ -19,7 +19,9 @@ pub fn delete_track(root: &mut WeaverailProject, track_id: TrackId) -> Result<Tr
 pub fn validate_track(root: &WeaverailProject, track_id: TrackId) -> Result<(), ModelError> {
     let report = crate::validation::Validator::with_default_rules().validate_scope(
         root,
-        crate::validation::ValidationScope::Object(weaverail_model::identity::ObjectId::from(track_id)),
+        crate::validation::ValidationScope::Object(weaverail_model::identity::ObjectId::from(
+            track_id,
+        )),
     );
     let prefix = format!("railway.tracks[{track_id}]");
     if report
@@ -54,7 +56,9 @@ mod tests {
     fn operation_add_and_delete_track_matches_model_behavior() {
         let mut root = WeaverailProject::default();
         let station_id = StationId::new(WeaverailId::new(1));
-        root.railway.add_station(Station::new(station_id, "梅田")).unwrap();
+        root.railway
+            .add_station(Station::new(station_id, "梅田"))
+            .unwrap();
 
         let track_id = TrackId::new(WeaverailId::new(2));
         let track = Track::new(track_id, station_id, "1番線");
@@ -71,7 +75,9 @@ mod tests {
     fn operation_validate_track_matches_model_behavior() {
         let mut root = WeaverailProject::default();
         let station_id = StationId::new(WeaverailId::new(1));
-        root.railway.add_station(Station::new(station_id, "梅田")).unwrap();
+        root.railway
+            .add_station(Station::new(station_id, "梅田"))
+            .unwrap();
 
         let track_id = TrackId::new(WeaverailId::new(2));
         let track = Track::new(track_id, station_id, "1番線");
@@ -85,7 +91,9 @@ mod tests {
     fn operation_station_of_track_matches_model_behavior() {
         let mut root = WeaverailProject::default();
         let station_id = StationId::new(WeaverailId::new(1));
-        root.railway.add_station(Station::new(station_id, "梅田")).unwrap();
+        root.railway
+            .add_station(Station::new(station_id, "梅田"))
+            .unwrap();
 
         let track = Track::new(TrackId::new(WeaverailId::new(2)), station_id, "1番線");
         let station = station_of_track(&root, &track);

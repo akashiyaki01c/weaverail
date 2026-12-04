@@ -20,13 +20,15 @@ pub fn get_starting_order_index(
     departure_time: Time,
 ) -> Result<usize, ModelError> {
     let start_sta_id = if is_reversed {
-        root.railway.segments
+        root.railway
+            .segments
             .get(&segment_id)
             .ok_or(ModelError::ObjectNotFound)?
             .end_station(&root.railway)?
             .id
     } else {
-        root.railway.segments
+        root.railway
+            .segments
             .get(&segment_id)
             .ok_or(ModelError::ObjectNotFound)?
             .start_station(&root.railway)?
@@ -73,7 +75,8 @@ pub fn get_next_order_index(
     before_segment_order: usize,
 ) -> Result<Option<usize>, ModelError> {
     let timetable = root
-        .railway.timetables
+        .railway
+        .timetables
         .get(&timetable_id)
         .ok_or(ModelError::ObjectNotFound)?;
     let before_orders = timetable
@@ -326,12 +329,17 @@ fn get_train_segment(
     root: &WeaverailProject,
     train: TrainId,
 ) -> Result<Vec<(usize, LineSegmentId, bool)>, ModelError> {
-    let train = root.railway.trains.get(&train).ok_or(ModelError::ObjectNotFound)?;
+    let train = root
+        .railway
+        .trains
+        .get(&train)
+        .ok_or(ModelError::ObjectNotFound)?;
     let mut result: Vec<(usize, LineSegmentId, bool)> = vec![];
 
     for segment in train.template_segments.iter().enumerate() {
         let segments = root
-            .railway.template_trains
+            .railway
+            .template_trains
             .get(&segment.1.template_train_id)
             .ok_or(ModelError::ObjectNotFound)?
             .get_filtered_segment(segment.1.start_station_id, segment.1.end_station_id)?;
@@ -354,7 +362,8 @@ pub fn plan_train_order(
     let mut working = project.clone();
 
     let original_target_train = working
-        .railway.trains
+        .railway
+        .trains
         .get(&target_train_id)
         .ok_or(ModelError::ObjectNotFound)?
         .clone();
@@ -363,7 +372,8 @@ pub fn plan_train_order(
         return Err(ModelError::Empty);
     }
     working
-        .railway.trains
+        .railway
+        .trains
         .get_mut(&target_train_id)
         .ok_or(ModelError::ObjectNotFound)?
         .template_segments = vec![];
@@ -392,7 +402,8 @@ pub fn plan_train_order(
 
         let (line_segment_id, start_station, end_station) = {
             let line_segment = working
-                .railway.segments
+                .railway
+                .segments
                 .get(&segment.1)
                 .ok_or(ModelError::ObjectNotFound)?;
             if segment.2 {
@@ -416,7 +427,8 @@ pub fn plan_train_order(
         });
 
         working
-            .railway.trains
+            .railway
+            .trains
             .get_mut(&target_train_id)
             .ok_or(ModelError::ObjectNotFound)?
             .template_segments
@@ -450,12 +462,14 @@ pub fn plan_train_order(
 
             let before_arrival_station = if before_segment_reversed {
                 working
-                    .railway.get_segment(before_segment_id)
+                    .railway
+                    .get_segment(before_segment_id)
                     .ok_or(ModelError::ObjectNotFound)?
                     .start_station
             } else {
                 working
-                    .railway.get_segment(before_segment_id)
+                    .railway
+                    .get_segment(before_segment_id)
                     .ok_or(ModelError::ObjectNotFound)?
                     .end_station
             };
@@ -496,7 +510,8 @@ pub fn plan_train_order(
             .template_train_id;
         let (start_station, end_station) = {
             let line_segment = working
-                .railway.segments
+                .railway
+                .segments
                 .get(segment)
                 .ok_or(ModelError::ObjectNotFound)?;
             if *is_reversed {
@@ -506,7 +521,8 @@ pub fn plan_train_order(
             }
         };
         let train = working
-            .railway.trains
+            .railway
+            .trains
             .get_mut(&target_train_id)
             .ok_or(ModelError::ObjectNotFound)?;
         if *template_idx != train.template_segments.len() - 1 {
@@ -528,7 +544,8 @@ pub fn plan_train_order(
     }
 
     let template_segments = working
-        .railway.trains
+        .railway
+        .trains
         .get(&target_train_id)
         .ok_or(ModelError::ObjectNotFound)?
         .template_segments
@@ -549,7 +566,8 @@ fn test() {
 
     let mut test_data = get_test_data_shortly();
     let timetable_id = test_data
-        .railway.timetables
+        .railway
+        .timetables
         .values()
         .find(|_| true)
         .unwrap()
@@ -558,7 +576,8 @@ fn test() {
     let mut add_train = Train::new(TrainId(test_data.id_issuer.next()), timetable_id);
     add_train.template_segments = vec![TemplateSegment {
         template_train_id: test_data
-            .railway.find_template_train_by_name("神姫線下り-普通-基本Ｐ-湊川→姫路")
+            .railway
+            .find_template_train_by_name("神姫線下り-普通-基本Ｐ-湊川→姫路")
             .unwrap()
             .id,
         start_station_id: test_data.railway.find_station_by_name("湊川").unwrap().id,
@@ -566,7 +585,8 @@ fn test() {
     }];
     add_train.start_departure_time = Time::new(11, 0, 0);
     test_data
-        .railway.trains
+        .railway
+        .trains
         .insert(add_train.id, add_train.clone());
 
     let plan = plan_train_order(&test_data, timetable_id, add_train.id).unwrap();
@@ -575,12 +595,7 @@ fn test() {
     let nodes = crate::make_node::make_node(&test_data, timetable_id).unwrap();
     let node_array = crate::sort::sort_node(&nodes).unwrap();
     let times: Vec<Time> = crate::ripple::ripple_node(&nodes, &node_array);
-    let result = crate::time_result::get_time_result(
-        &test_data,
-        timetable_id,
-        &nodes,
-        &times,
-    );
+    let result = crate::time_result::get_time_result(&test_data, timetable_id, &nodes, &times);
 
     println!("result: {:?}", result);
 }

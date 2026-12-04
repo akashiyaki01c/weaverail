@@ -126,10 +126,7 @@ mod tests {
         let value = 42u32;
         assert_eq!(value.get_stack_memory_size(), std::mem::size_of::<u32>());
         assert_eq!(value.get_heap_memory_size(), 0);
-        assert_eq!(
-            value.get_total_memory_size(),
-            std::mem::size_of::<u32>()
-        );
+        assert_eq!(value.get_total_memory_size(), std::mem::size_of::<u32>());
 
         assert_eq!(true.get_heap_memory_size(), 0);
         assert_eq!(Time::new(1, 2, 3).get_heap_memory_size(), 0);
@@ -149,8 +146,7 @@ mod tests {
     #[test]
     fn vec_sums_element_totals() {
         let values = vec![String::from("ab"), String::from("cde")];
-        let expected =
-            2 * std::mem::size_of::<String>() + 2 + 3;
+        let expected = 2 * std::mem::size_of::<String>() + 2 + 3;
         assert_eq!(values.get_heap_memory_size(), expected);
     }
 
@@ -158,8 +154,7 @@ mod tests {
     fn maps_sum_keys_and_values() {
         let mut hash_map = HashMap::new();
         hash_map.insert(String::from("ab"), 1u32);
-        let expected =
-            std::mem::size_of::<String>() + 2 + std::mem::size_of::<u32>();
+        let expected = std::mem::size_of::<String>() + 2 + std::mem::size_of::<u32>();
         assert_eq!(hash_map.get_heap_memory_size(), expected);
 
         let mut fx_map = FxHashMap::default();

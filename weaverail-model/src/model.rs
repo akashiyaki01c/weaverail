@@ -32,11 +32,10 @@ pub use track::*;
 pub use train::*;
 pub use train_type::*;
 
-pub use crate::project::WeaverailProject;
 pub use crate::primitives::propatiable::PropertiableObject;
+pub use crate::project::WeaverailProject;
 pub use crate::railway_data::RailwayData;
 pub use crate::views::Views;
-
 
 // weaverail-object derive が crate::model 配下を参照するため再公開する。
 pub use crate::rna::{RnaError, RnaObject};

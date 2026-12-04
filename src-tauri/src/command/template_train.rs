@@ -2,11 +2,9 @@
 
 use std::sync::Mutex;
 
-use weaverail_model::model::{
-    template_train::{
-        TemplateTrainId, TemplateTrainSection, TemplateTrainSegment,
-        TemplateTrainSegmentId, TemplateTrainStation, TemplateTrainStationId,
-    },
+use weaverail_model::model::template_train::{
+    TemplateTrainId, TemplateTrainSection, TemplateTrainSegment, TemplateTrainSegmentId,
+    TemplateTrainStation, TemplateTrainStationId,
 };
 use weaverail_operation::{
     app::AppState,
@@ -50,9 +48,13 @@ pub async fn add_template_train_segment(
     station: TemplateTrainStation,
 ) -> Result<(), CommandError> {
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    state.command_manager.execute(Box::new(
-        AddTemplateTrainSegmentCommand::new(template_train_id, segment, station),
-    ));
+    state
+        .command_manager
+        .execute(Box::new(AddTemplateTrainSegmentCommand::new(
+            template_train_id,
+            segment,
+            station,
+        )));
     Ok(())
 }
 
@@ -63,9 +65,11 @@ pub async fn pop_front_template_train_segment(
     template_train_id: TemplateTrainId,
 ) -> Result<(), CommandError> {
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    state.command_manager.execute(Box::new(
-        PopFrontTemplateTrainSegmentCommand::new(template_train_id),
-    ));
+    state
+        .command_manager
+        .execute(Box::new(PopFrontTemplateTrainSegmentCommand::new(
+            template_train_id,
+        )));
     Ok(())
 }
 
@@ -76,9 +80,11 @@ pub async fn pop_back_template_train_segment(
     template_train_id: TemplateTrainId,
 ) -> Result<(), CommandError> {
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    state.command_manager.execute(Box::new(
-        PopBackTemplateTrainSegmentCommand::new(template_train_id),
-    ));
+    state
+        .command_manager
+        .execute(Box::new(PopBackTemplateTrainSegmentCommand::new(
+            template_train_id,
+        )));
     Ok(())
 }
 
@@ -91,8 +97,12 @@ pub async fn update_template_train_section(
     section: TemplateTrainSection,
 ) -> Result<(), CommandError> {
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    state.command_manager.execute(Box::new(
-        UpdateTemplateTrainSectionCommand::new(template_train_id, index, section),
-    ));
+    state
+        .command_manager
+        .execute(Box::new(UpdateTemplateTrainSectionCommand::new(
+            template_train_id,
+            index,
+            section,
+        )));
     Ok(())
 }
