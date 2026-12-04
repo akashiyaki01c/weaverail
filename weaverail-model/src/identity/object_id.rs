@@ -83,10 +83,12 @@ impl FromStr for ObjectId {
     type Err = String;
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
-        let (prefix, value) = input.split_once('_').ok_or_else(|| {
-            format!("invalid object id: {input}")
-        })?;
-        let value = value.parse::<u32>().map_err(|_| format!("invalid object id: {input}"))?;
+        let (prefix, value) = input
+            .split_once('_')
+            .ok_or_else(|| format!("invalid object id: {input}"))?;
+        let value = value
+            .parse::<u32>()
+            .map_err(|_| format!("invalid object id: {input}"))?;
         let kind = match prefix {
             "STA" => ObjectKind::Station,
             "TRC" => ObjectKind::Track,

@@ -2,9 +2,7 @@ use rustc_hash::{FxBuildHasher, FxHashMap};
 use weaverail_model::{
     error::ModelError,
     model::*,
-    result_weft::{
-        NodeType, ResultWeftTime, ResultWeftTrain, WeftStopType, WeftTempObj,
-    },
+    result_weft::{NodeType, ResultWeftTime, ResultWeftTrain, WeftStopType, WeftTempObj},
 };
 
 /// 列車・駅・ノード種別からノードを検索するためのキー。
@@ -32,11 +30,13 @@ pub fn get_time_result(
     times: &[Time],
 ) -> Result<Vec<ResultWeftTrain>, ModelError> {
     let _timetable = project
-        .railway.timetables
+        .railway
+        .timetables
         .get(&timetable_id)
         .ok_or(ModelError::ObjectNotFound)?;
     let trains: Vec<&Train> = project
-        .railway.trains
+        .railway
+        .trains
         .values()
         .filter(|train| train.timetable_id == timetable_id)
         .collect();

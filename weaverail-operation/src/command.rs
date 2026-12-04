@@ -2,6 +2,7 @@ use weaverail_model::{error::ModelError, event::EmitEventType, project::Weaverai
 
 pub mod command_manager;
 pub mod line;
+pub mod script;
 pub mod segment;
 pub mod station;
 pub mod template_train;
@@ -9,9 +10,8 @@ pub mod template_train_segment;
 pub mod timetable;
 pub mod track;
 pub mod train;
-pub mod train_type;
-pub mod script;
 pub mod train_order;
+pub mod train_type;
 
 /// フロントエンドなど外部へイベントを通知する
 pub trait EventEmitter: Send + Sync {
@@ -47,9 +47,7 @@ pub trait Command: Send + Sync {
 }
 
 /// コマンド実行時のエラー
-#[derive(
-    Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize, thiserror::Error,
-)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize, thiserror::Error)]
 pub enum CommandError {
     /// モデル層で発生したエラー
     #[error(transparent)]

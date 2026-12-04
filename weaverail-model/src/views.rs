@@ -87,8 +87,8 @@ impl Views {
 mod tests {
     use super::*;
     use crate::model::{
-        ExtensionProperty, LineSegment, LineSegmentId, SegmentRef, Station, StationId,
-        DiagramViewSettingsId,
+        DiagramViewSettingsId, ExtensionProperty, LineSegment, LineSegmentId, SegmentRef, Station,
+        StationId,
     };
 
     fn view_with_segment(
@@ -146,8 +146,7 @@ mod tests {
             .insert(view_id, view_with_segment(view_id, segment_id));
         assert!(views.validate(&railway).is_ok());
 
-        let missing_view_id =
-            DiagramViewSettingsId::new(crate::model::id::WeaverailId::new(5));
+        let missing_view_id = DiagramViewSettingsId::new(crate::model::id::WeaverailId::new(5));
         let missing_segment = LineSegmentId::new(crate::model::id::WeaverailId::new(99));
         views.diagram_views.insert(
             missing_view_id,

@@ -122,15 +122,19 @@ mod tests {
         };
         views.diagram_views.insert(settings_id, settings);
 
-        assert!(views
-            .validate_diagram_view_settings(&railway, settings_id)
-            .is_ok());
-        assert!(views
-            .validate_diagram_view_settings(
-                &railway,
-                DiagramViewSettingsId::new(WeaverailId::new(99))
-            )
-            .is_err());
+        assert!(
+            views
+                .validate_diagram_view_settings(&railway, settings_id)
+                .is_ok()
+        );
+        assert!(
+            views
+                .validate_diagram_view_settings(
+                    &railway,
+                    DiagramViewSettingsId::new(WeaverailId::new(99))
+                )
+                .is_err()
+        );
     }
 
     #[test]

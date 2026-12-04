@@ -203,7 +203,12 @@ pub trait ValidationRule: Send + Sync {
     /// 指定範囲でこのルールを実行するか
     fn applies_to(&self, scope: ValidationScope) -> bool;
     /// ルールを評価し、診断をレポートへ追加する
-    fn validate(&self, project: &WeaverailProject, scope: ValidationScope, report: &mut ValidationReport);
+    fn validate(
+        &self,
+        project: &WeaverailProject,
+        scope: ValidationScope,
+        report: &mut ValidationReport,
+    );
 }
 
 /// ルールを順に実行する検証器
@@ -248,7 +253,11 @@ impl Validator {
     }
 
     /// 指定範囲を検証する
-    pub fn validate_scope(&self, project: &WeaverailProject, scope: ValidationScope) -> ValidationReport {
+    pub fn validate_scope(
+        &self,
+        project: &WeaverailProject,
+        scope: ValidationScope,
+    ) -> ValidationReport {
         let mut report = ValidationReport::new();
         for rule in &self.rules {
             if rule.applies_to(scope) {
@@ -291,11 +300,24 @@ mod tests {
 
     struct AlwaysWarnRule;
     impl ValidationRule for AlwaysWarnRule {
-        fn id(&self) -> &'static str { "custom.always_warn" }
-        fn description(&self) -> &'static str { "Custom warning rule" }
-        fn default_level(&self) -> DiagnosticLevel { DiagnosticLevel::Warning }
-        fn applies_to(&self, _scope: ValidationScope) -> bool { true }
-        fn validate(&self, _project: &WeaverailProject, _scope: ValidationScope, report: &mut ValidationReport) {
+        fn id(&self) -> &'static str {
+            "custom.always_warn"
+        }
+        fn description(&self) -> &'static str {
+            "Custom warning rule"
+        }
+        fn default_level(&self) -> DiagnosticLevel {
+            DiagnosticLevel::Warning
+        }
+        fn applies_to(&self, _scope: ValidationScope) -> bool {
+            true
+        }
+        fn validate(
+            &self,
+            _project: &WeaverailProject,
+            _scope: ValidationScope,
+            report: &mut ValidationReport,
+        ) {
             report.push(Diagnostic::warning(self.id(), self.description(), "warn"));
         }
     }
@@ -305,11 +327,24 @@ mod tests {
         let mut project = WeaverailProject::default();
         let track_id = TrackId::new(WeaverailId::new(1));
         let missing_station = StationId::new(WeaverailId::new(99));
-        project.railway.tracks.insert(track_id, Track::new(track_id, missing_station, " "));
+        project
+            .railway
+            .tracks
+            .insert(track_id, Track::new(track_id, missing_station, " "));
 
         let report = validate_project(&project);
-        assert!(report.diagnostics.iter().any(|d| d.rule_id == "track.name.not_empty"));
-        assert!(report.diagnostics.iter().any(|d| d.rule_id == "track.station_id.exists"));
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule_id == "track.name.not_empty")
+        );
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule_id == "track.station_id.exists")
+        );
     }
 
     #[test]
@@ -327,9 +362,17 @@ mod tests {
         let mut project = WeaverailProject::default();
         let track_id = TrackId::new(WeaverailId::new(1));
         let missing_station = StationId::new(WeaverailId::new(99));
-        project.railway.tracks.insert(track_id, Track::new(track_id, missing_station, " "));
+        project
+            .railway
+            .tracks
+            .insert(track_id, Track::new(track_id, missing_station, " "));
 
         let report = validate_scope(&project, ValidationScope::Kind(ObjectKind::Station));
-        assert!(!report.diagnostics.iter().any(|d| d.rule_id.starts_with("track.")));
+        assert!(
+            !report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule_id.starts_with("track."))
+        );
     }
 }

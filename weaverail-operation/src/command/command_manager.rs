@@ -31,10 +31,7 @@ impl CommandManager {
     /// `redo` が成功した場合、Undo スタックへ積み Redo スタックを消去する
     /// 失敗したコマンドは履歴に積まない
     pub fn execute(&mut self, mut cmd: Box<dyn Command>) {
-        if cmd
-            .redo(&mut self.project, self.emitter.as_ref())
-            .is_ok()
-        {
+        if cmd.redo(&mut self.project, self.emitter.as_ref()).is_ok() {
             self.undo_stack.push(cmd);
             self.redo_stack.clear();
             self.bump_version();

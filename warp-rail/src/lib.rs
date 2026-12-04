@@ -20,7 +20,8 @@ pub fn warp_coords(
     settings_id: DiagramViewSettingsId,
 ) -> Result<HashMap<LineSegmentId, ResultWarpCoords>, ModelError> {
     let settings = root
-        .views.diagram_views
+        .views
+        .diagram_views
         .get(&settings_id)
         .ok_or(ModelError::ObjectNotFound)?;
     let mut result = HashMap::new();
@@ -69,7 +70,8 @@ pub fn warp_stations(
 
     for coord in warp.values() {
         let segment = root
-            .railway.segments
+            .railway
+            .segments
             .get(&coord.segment_id)
             .ok_or(ModelError::ObjectNotFound)?;
 
@@ -110,7 +112,8 @@ fn get_coord(
     station_id: StationId,
 ) -> Result<f64, ModelError> {
     let segment = root
-        .railway.segments
+        .railway
+        .segments
         .get(&segment_id)
         .ok_or(ModelError::ObjectNotFound)?;
     let coord = coords.get(&segment_id).ok_or(ModelError::ObjectNotFound)?;
@@ -150,7 +153,8 @@ pub fn get_svg(
     }
 
     let result: Result<Vec<_>, _> = root
-        .railway.trains
+        .railway
+        .trains
         .values()
         .filter(|train| train.timetable_id == timetable_id)
         .map(|train| {

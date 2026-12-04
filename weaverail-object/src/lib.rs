@@ -66,9 +66,7 @@ fn derive_dna_impl(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> 
                     let field_ident = f.ident.as_ref().unwrap();
                     let field_id = field_ident.to_string();
                     let field_name = attr.name.unwrap_or_else(|| field_id.clone());
-                    let field_type = attr
-                        .type_name
-                        .unwrap_or_else(|| type_name_string(&f.ty));
+                    let field_type = attr.type_name.unwrap_or_else(|| type_name_string(&f.ty));
                     let read_only = attr.read_only;
                     let mut expr = quote! {
                         crate::dna::FieldDna::new(#field_id, #field_name, #field_type)
@@ -89,9 +87,7 @@ fn derive_dna_impl(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> 
                     }
                     let field_id = i.to_string();
                     let field_name = attr.name.unwrap_or_else(|| field_id.clone());
-                    let field_type = attr
-                        .type_name
-                        .unwrap_or_else(|| type_name_string(&f.ty));
+                    let field_type = attr.type_name.unwrap_or_else(|| type_name_string(&f.ty));
                     let read_only = attr.read_only;
                     let mut expr = quote! {
                         crate::dna::FieldDna::new(#field_id, #field_name, #field_type)

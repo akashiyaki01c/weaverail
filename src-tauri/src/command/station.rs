@@ -23,7 +23,9 @@ pub async fn new_station_id(
     state: tauri::State<'_, Mutex<AppState>>,
 ) -> Result<StationId, CommandError> {
     let state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    Ok(StationId::new(state.command_manager.project.id_issuer.next()))
+    Ok(StationId::new(
+        state.command_manager.project.id_issuer.next(),
+    ))
 }
 
 /// 新しい番線 ID を生成する。

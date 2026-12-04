@@ -110,7 +110,8 @@ impl Command for RenameTrainTypeCommand {
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let train_type = obj
-            .railway.train_types
+            .railway
+            .train_types
             .get_mut(&self.train_type_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_name = Some(train_type.name.clone());
@@ -125,7 +126,8 @@ impl Command for RenameTrainTypeCommand {
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let train_type = obj
-            .railway.train_types
+            .railway
+            .train_types
             .get_mut(&self.train_type_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         if let Some(name) = &self.old_name {
@@ -145,7 +147,9 @@ mod tests {
     fn rename_train_type_command_restores_name() {
         let mut root = WeaverailProject::default();
         let id = TrainTypeId::new(WeaverailId::new(1));
-        root.railway.add_train_type(TrainType::new(id, "local")).unwrap();
+        root.railway
+            .add_train_type(TrainType::new(id, "local"))
+            .unwrap();
         let mut command = RenameTrainTypeCommand::new(id, "rapid");
         command
             .redo(&mut root, &crate::command::EmptyEventEmitter)

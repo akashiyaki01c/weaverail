@@ -20,11 +20,11 @@ use weft_rail::{make_node, ripple::ripple_node, sort};
 
 pub mod data;
 pub mod line;
-pub mod station;
 pub mod script;
+pub mod station;
+pub mod template_train;
 pub mod train_type;
 pub mod weave;
-pub mod template_train;
 
 /// Tauri のイベント通知を行う [`EventEmitter`] の実装。
 pub struct TauriEmitter {

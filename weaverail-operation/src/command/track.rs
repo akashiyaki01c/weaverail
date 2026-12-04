@@ -110,7 +110,8 @@ impl Command for RenameTrackCommand {
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let track = obj
-            .railway.tracks
+            .railway
+            .tracks
             .get_mut(&self.track_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         self.old_name = Some(track.name.clone());
@@ -125,7 +126,8 @@ impl Command for RenameTrackCommand {
         emitter: &dyn EventEmitter,
     ) -> Result<(), CommandError> {
         let track = obj
-            .railway.tracks
+            .railway
+            .tracks
             .get_mut(&self.track_id)
             .ok_or(CommandError::TargetObjectNotFound)?;
         if let Some(name) = &self.old_name {
@@ -149,8 +151,11 @@ mod tests {
         let mut root = WeaverailProject::default();
         let station_id = StationId::new(WeaverailId::new(1));
         let track_id = TrackId::new(WeaverailId::new(2));
-        root.railway.add_station(Station::new(station_id, "A")).unwrap();
-        root.railway.add_track(Track::new(track_id, station_id, "1"))
+        root.railway
+            .add_station(Station::new(station_id, "A"))
+            .unwrap();
+        root.railway
+            .add_track(Track::new(track_id, station_id, "1"))
             .unwrap();
         let mut command = RenameTrackCommand::new(track_id, "2");
         command

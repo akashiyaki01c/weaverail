@@ -341,7 +341,10 @@ mod tests {
 
         let array = vec![Heddle::U8(1), Heddle::String(String::from("x"))];
         assert_eq!(array.to_heddle(), Some(Heddle::Array(array.clone())));
-        assert_eq!(Vec::<Heddle>::try_from(Heddle::Array(array.clone())), Ok(array));
+        assert_eq!(
+            Vec::<Heddle>::try_from(Heddle::Array(array.clone())),
+            Ok(array)
+        );
 
         let mut compound = IndexMap::new();
         compound.insert(Heddle::String(String::from("key")), Heddle::U8(1));
@@ -404,10 +407,7 @@ mod tests {
         let time = Time::new(1, 2, 3);
         assert_eq!(time.to_heddle(), Some(Heddle::Time(time)));
         assert_eq!(Time::try_from(Heddle::Time(time)), Ok(time));
-        assert_eq!(
-            Time::try_from(Heddle::U32(1)),
-            Err(RnaError::TypeMismatch)
-        );
+        assert_eq!(Time::try_from(Heddle::U32(1)), Err(RnaError::TypeMismatch));
     }
 
     #[test]

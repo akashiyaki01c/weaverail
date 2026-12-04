@@ -1,7 +1,5 @@
 use weaverail_model::{
-    event::EmitEventType,
-    model::LineSegmentId,
-    project::WeaverailProject,
+    event::EmitEventType, model::LineSegmentId, project::WeaverailProject,
     train_order::TrainOrderPlan,
 };
 
@@ -132,9 +130,7 @@ mod tests {
     use super::*;
     use crate::command::EmptyEventEmitter;
     use weaverail_model::{
-        model::{
-            SegmentTrainOrder, SegmentTrainOrders, Timetable, Train, id::WeaverailId,
-        },
+        model::{SegmentTrainOrder, SegmentTrainOrders, Timetable, Train, id::WeaverailId},
         train_order::SegmentOrderUpdate,
     };
 

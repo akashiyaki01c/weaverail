@@ -2,22 +2,22 @@
 
 use std::{
     sync::{
-        atomic::{AtomicUsize, Ordering},
         Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
 
-use rquickjs::{prelude::*, Context, Runtime};
+use rquickjs::{Context, Runtime, prelude::*};
 use serde::{Deserialize, Serialize};
 use weaverail_model::model::{
+    WeaverailProject,
     station::{Station, StationId},
     track::{Track, TrackId},
-    WeaverailProject,
 };
 use weaverail_operation::{
     app::AppState,
-    command::{script::ScriptCommand, CommandError},
+    command::{CommandError, script::ScriptCommand},
 };
 
 /// スクリプト実行の結果を表す構造体。
@@ -53,7 +53,7 @@ impl ScriptSession {
         Ok(Self { runtime, context })
     }
 
-/// セッションをリセットする。
+    /// セッションをリセットする。
     pub fn reset(&mut self) -> Result<(), String> {
         let runtime = Runtime::new().map_err(|error| error.to_string())?;
         runtime.set_max_stack_size(256 * 1024);
@@ -96,14 +96,12 @@ fn js_error(message: impl Into<String>) -> rquickjs::Error {
 
 fn parse_station_id(value: &str) -> Result<StationId, rquickjs::Error> {
     let json = serde_json::to_string(value).unwrap();
-    serde_json::from_str(&json)
-        .map_err(|error| js_error(format!("Invalid station ID: {error}")))
+    serde_json::from_str(&json).map_err(|error| js_error(format!("Invalid station ID: {error}")))
 }
 
 fn parse_track_id(value: &str) -> Result<TrackId, rquickjs::Error> {
     let json = serde_json::to_string(value).unwrap();
-    serde_json::from_str(&json)
-        .map_err(|error| js_error(format!("Invalid track ID: {error}")))
+    serde_json::from_str(&json).map_err(|error| js_error(format!("Invalid track ID: {error}")))
 }
 
 fn execute_quickjs(
@@ -113,15 +111,28 @@ fn execute_quickjs(
     session: &mut ScriptSession,
 ) -> Result<(WeaverailProject, usize, String), String> {
     let forbidden = [
-        "fetch(", "XMLHttpRequest", "WebSocket", "eval(", "Function(", "import(", "require(",
-        "process.", "window.", "globalThis.", "tauri.", "__TAURI__", "import ",
+        "fetch(",
+        "XMLHttpRequest",
+        "WebSocket",
+        "eval(",
+        "Function(",
+        "import(",
+        "require(",
+        "process.",
+        "window.",
+        "globalThis.",
+        "tauri.",
+        "__TAURI__",
+        "import ",
     ];
     if forbidden.iter().any(|needle| source.contains(needle)) {
         return Err("Forbidden API detected in script".to_string());
     }
 
     let started = Instant::now();
-    session.runtime.set_interrupt_handler(Some(Box::new(move || started.elapsed() >= timeout)));
+    session
+        .runtime
+        .set_interrupt_handler(Some(Box::new(move || started.elapsed() >= timeout)));
 
     let working_root = Arc::new(Mutex::new(initial_root.clone()));
     let operation_count = Arc::new(AtomicUsize::new(0));
@@ -131,181 +142,243 @@ fn execute_quickjs(
 
         {
             let root = Arc::clone(&working_root);
-            globals.set(
-                "_weaverailStationsList",
-                Func::from(MutFn::from(move || -> rquickjs::Result<String> {
-                    let root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    let stations: Vec<_> = root.railway.stations.values().cloned().collect();
-                    serde_json::to_string(&stations)
-                        .map_err(|error| js_error(format!("Failed to serialize stations: {error}")))
-                })),
-            ).map_err(|error| error.to_string())?;
+            globals
+                .set(
+                    "_weaverailStationsList",
+                    Func::from(MutFn::from(move || -> rquickjs::Result<String> {
+                        let root = root.lock().map_err(|_| js_error("Model lock failed"))?;
+                        let stations: Vec<_> = root.railway.stations.values().cloned().collect();
+                        serde_json::to_string(&stations).map_err(|error| {
+                            js_error(format!("Failed to serialize stations: {error}"))
+                        })
+                    })),
+                )
+                .map_err(|error| error.to_string())?;
         }
 
         {
             let root = Arc::clone(&working_root);
             let operations = Arc::clone(&operation_count);
-            globals.set(
-                "_weaverailStationsCreate",
-                Func::from(MutFn::from(move |_ctx: Ctx, input: String| -> rquickjs::Result<String> {
-                    if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
-                        return Err(js_error("Script operation limit exceeded"));
-                    }
-                    let input: StationCreateInput = serde_json::from_str(&input)
-                        .map_err(|error| js_error(format!("Invalid station input: {error}")))?;
-                    let name = input.name.trim();
-                    if name.is_empty() {
-                        return Err(js_error("Station name must not be empty"));
-                    }
-                    let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    let id = root.id_issuer.next();
-                    let station = Station::new(StationId::new(id), name);
-                    root.railway.add_station(station.clone())
-                        .map_err(|error| js_error(format!("Failed to add station: {error}")))?;
-                    serde_json::to_string(&station)
-                        .map_err(|error| js_error(format!("Failed to serialize station: {error}")))
-                })),
-            ).map_err(|error| error.to_string())?;
+            globals
+                .set(
+                    "_weaverailStationsCreate",
+                    Func::from(MutFn::from(
+                        move |_ctx: Ctx, input: String| -> rquickjs::Result<String> {
+                            if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
+                                return Err(js_error("Script operation limit exceeded"));
+                            }
+                            let input: StationCreateInput =
+                                serde_json::from_str(&input).map_err(|error| {
+                                    js_error(format!("Invalid station input: {error}"))
+                                })?;
+                            let name = input.name.trim();
+                            if name.is_empty() {
+                                return Err(js_error("Station name must not be empty"));
+                            }
+                            let mut root =
+                                root.lock().map_err(|_| js_error("Model lock failed"))?;
+                            let id = root.id_issuer.next();
+                            let station = Station::new(StationId::new(id), name);
+                            root.railway.add_station(station.clone()).map_err(|error| {
+                                js_error(format!("Failed to add station: {error}"))
+                            })?;
+                            serde_json::to_string(&station).map_err(|error| {
+                                js_error(format!("Failed to serialize station: {error}"))
+                            })
+                        },
+                    )),
+                )
+                .map_err(|error| error.to_string())?;
         }
 
         {
             let root = Arc::clone(&working_root);
             let operations = Arc::clone(&operation_count);
-            globals.set(
-                "_weaverailStationsUpdate",
-                Func::from(MutFn::from(move |_ctx: Ctx, id: String, input: String| -> rquickjs::Result<String> {
-                    if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
-                        return Err(js_error("Script operation limit exceeded"));
-                    }
-                    let input: StationUpdateInput = serde_json::from_str(&input)
-                        .map_err(|error| js_error(format!("Invalid station input: {error}")))?;
-                    let name = input.name.trim();
-                    if name.is_empty() {
-                        return Err(js_error("Station name must not be empty"));
-                    }
-                    let station_id = parse_station_id(&id)?;
-                    let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    let station = root.railway.stations.get_mut(&station_id)
-                        .ok_or_else(|| js_error("Station not found"))?;
-                    station.name = name.to_string();
-                    serde_json::to_string(station)
-                        .map_err(|error| js_error(format!("Failed to serialize station: {error}")))
-                })),
-            ).map_err(|error| error.to_string())?;
+            globals
+                .set(
+                    "_weaverailStationsUpdate",
+                    Func::from(MutFn::from(
+                        move |_ctx: Ctx, id: String, input: String| -> rquickjs::Result<String> {
+                            if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
+                                return Err(js_error("Script operation limit exceeded"));
+                            }
+                            let input: StationUpdateInput =
+                                serde_json::from_str(&input).map_err(|error| {
+                                    js_error(format!("Invalid station input: {error}"))
+                                })?;
+                            let name = input.name.trim();
+                            if name.is_empty() {
+                                return Err(js_error("Station name must not be empty"));
+                            }
+                            let station_id = parse_station_id(&id)?;
+                            let mut root =
+                                root.lock().map_err(|_| js_error("Model lock failed"))?;
+                            let station = root
+                                .railway
+                                .stations
+                                .get_mut(&station_id)
+                                .ok_or_else(|| js_error("Station not found"))?;
+                            station.name = name.to_string();
+                            serde_json::to_string(station).map_err(|error| {
+                                js_error(format!("Failed to serialize station: {error}"))
+                            })
+                        },
+                    )),
+                )
+                .map_err(|error| error.to_string())?;
         }
 
         {
             let root = Arc::clone(&working_root);
             let operations = Arc::clone(&operation_count);
-            globals.set(
-                "_weaverailStationsRemove",
-                Func::from(MutFn::from(move |_ctx: Ctx, id: String| -> rquickjs::Result<()> {
-                    if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
-                        return Err(js_error("Script operation limit exceeded"));
-                    }
-                    let station_id = parse_station_id(&id)?;
-                    let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    root.railway.delete_station(station_id)
-                        .map_err(|error| js_error(format!("Failed to remove station: {error}")))?;
-                    Ok(())
-                })),
-            ).map_err(|error| error.to_string())?;
+            globals
+                .set(
+                    "_weaverailStationsRemove",
+                    Func::from(MutFn::from(
+                        move |_ctx: Ctx, id: String| -> rquickjs::Result<()> {
+                            if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
+                                return Err(js_error("Script operation limit exceeded"));
+                            }
+                            let station_id = parse_station_id(&id)?;
+                            let mut root =
+                                root.lock().map_err(|_| js_error("Model lock failed"))?;
+                            root.railway.delete_station(station_id).map_err(|error| {
+                                js_error(format!("Failed to remove station: {error}"))
+                            })?;
+                            Ok(())
+                        },
+                    )),
+                )
+                .map_err(|error| error.to_string())?;
         }
 
         {
             let root = Arc::clone(&working_root);
-            globals.set(
-                "_weaverailTracksList",
-                Func::from(MutFn::from(move |station_id: Opt<String>| -> rquickjs::Result<String> {
-                    let root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    let tracks: Vec<_> = match station_id.0 {
-                        Some(station_id) => {
-                            let station_id = parse_station_id(&station_id)?;
-                            root.railway.tracks.values()
-                                .filter(|track| track.station_id == station_id)
-                                .cloned()
-                                .collect()
-                        }
-                        None => root.railway.tracks.values().cloned().collect(),
-                    };
-                    serde_json::to_string(&tracks)
-                        .map_err(|error| js_error(format!("Failed to serialize tracks: {error}")))
-                })),
-            ).map_err(|error| error.to_string())?;
-        }
-
-        {
-            let root = Arc::clone(&working_root);
-            let operations = Arc::clone(&operation_count);
-            globals.set(
-                "_weaverailTracksCreate",
-                Func::from(MutFn::from(move |_ctx: Ctx, input: String| -> rquickjs::Result<String> {
-                    if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
-                        return Err(js_error("Script operation limit exceeded"));
-                    }
-                    let input: TrackCreateInput = serde_json::from_str(&input)
-                        .map_err(|error| js_error(format!("Invalid track input: {error}")))?;
-                    let name = input.name.trim();
-                    if name.is_empty() {
-                        return Err(js_error("Track name must not be empty"));
-                    }
-                    let station_id = parse_station_id(&input.station_id)?;
-                    let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    if !root.railway.stations.contains_key(&station_id) {
-                        return Err(js_error("Station not found"));
-                    }
-                    let id = root.id_issuer.next();
-                    let track = Track::new(TrackId::new(id), station_id, name);
-                    root.railway.add_track(track.clone())
-                        .map_err(|error| js_error(format!("Failed to add track: {error}")))?;
-                    serde_json::to_string(&track)
-                        .map_err(|error| js_error(format!("Failed to serialize track: {error}")))
-                })),
-            ).map_err(|error| error.to_string())?;
+            globals
+                .set(
+                    "_weaverailTracksList",
+                    Func::from(MutFn::from(
+                        move |station_id: Opt<String>| -> rquickjs::Result<String> {
+                            let root = root.lock().map_err(|_| js_error("Model lock failed"))?;
+                            let tracks: Vec<_> = match station_id.0 {
+                                Some(station_id) => {
+                                    let station_id = parse_station_id(&station_id)?;
+                                    root.railway
+                                        .tracks
+                                        .values()
+                                        .filter(|track| track.station_id == station_id)
+                                        .cloned()
+                                        .collect()
+                                }
+                                None => root.railway.tracks.values().cloned().collect(),
+                            };
+                            serde_json::to_string(&tracks).map_err(|error| {
+                                js_error(format!("Failed to serialize tracks: {error}"))
+                            })
+                        },
+                    )),
+                )
+                .map_err(|error| error.to_string())?;
         }
 
         {
             let root = Arc::clone(&working_root);
             let operations = Arc::clone(&operation_count);
-            globals.set(
-                "_weaverailTracksUpdate",
-                Func::from(MutFn::from(move |_ctx: Ctx, id: String, input: String| -> rquickjs::Result<String> {
-                    if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
-                        return Err(js_error("Script operation limit exceeded"));
-                    }
-                    let input: TrackUpdateInput = serde_json::from_str(&input)
-                        .map_err(|error| js_error(format!("Invalid track input: {error}")))?;
-                    let name = input.name.trim();
-                    if name.is_empty() {
-                        return Err(js_error("Track name must not be empty"));
-                    }
-                    let track_id = parse_track_id(&id)?;
-                    let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    let track = root.railway.tracks.get_mut(&track_id)
-                        .ok_or_else(|| js_error("Track not found"))?;
-                    track.name = name.to_string();
-                    serde_json::to_string(track)
-                        .map_err(|error| js_error(format!("Failed to serialize track: {error}")))
-                })),
-            ).map_err(|error| error.to_string())?;
+            globals
+                .set(
+                    "_weaverailTracksCreate",
+                    Func::from(MutFn::from(
+                        move |_ctx: Ctx, input: String| -> rquickjs::Result<String> {
+                            if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
+                                return Err(js_error("Script operation limit exceeded"));
+                            }
+                            let input: TrackCreateInput =
+                                serde_json::from_str(&input).map_err(|error| {
+                                    js_error(format!("Invalid track input: {error}"))
+                                })?;
+                            let name = input.name.trim();
+                            if name.is_empty() {
+                                return Err(js_error("Track name must not be empty"));
+                            }
+                            let station_id = parse_station_id(&input.station_id)?;
+                            let mut root =
+                                root.lock().map_err(|_| js_error("Model lock failed"))?;
+                            if !root.railway.stations.contains_key(&station_id) {
+                                return Err(js_error("Station not found"));
+                            }
+                            let id = root.id_issuer.next();
+                            let track = Track::new(TrackId::new(id), station_id, name);
+                            root.railway.add_track(track.clone()).map_err(|error| {
+                                js_error(format!("Failed to add track: {error}"))
+                            })?;
+                            serde_json::to_string(&track).map_err(|error| {
+                                js_error(format!("Failed to serialize track: {error}"))
+                            })
+                        },
+                    )),
+                )
+                .map_err(|error| error.to_string())?;
         }
 
         {
             let root = Arc::clone(&working_root);
             let operations = Arc::clone(&operation_count);
-            globals.set(
-                "_weaverailTracksRemove",
-                Func::from(MutFn::from(move |_ctx: Ctx, id: String| -> rquickjs::Result<()> {
-                    if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
-                        return Err(js_error("Script operation limit exceeded"));
-                    }
-                    let track_id = parse_track_id(&id)?;
-                    let mut root = root.lock().map_err(|_| js_error("Model lock failed"))?;
-                    root.railway.delete_track(track_id)
-                        .map_err(|error| js_error(format!("Failed to remove track: {error}")))?;
-                    Ok(())
-                })),
-            ).map_err(|error| error.to_string())?;
+            globals
+                .set(
+                    "_weaverailTracksUpdate",
+                    Func::from(MutFn::from(
+                        move |_ctx: Ctx, id: String, input: String| -> rquickjs::Result<String> {
+                            if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
+                                return Err(js_error("Script operation limit exceeded"));
+                            }
+                            let input: TrackUpdateInput =
+                                serde_json::from_str(&input).map_err(|error| {
+                                    js_error(format!("Invalid track input: {error}"))
+                                })?;
+                            let name = input.name.trim();
+                            if name.is_empty() {
+                                return Err(js_error("Track name must not be empty"));
+                            }
+                            let track_id = parse_track_id(&id)?;
+                            let mut root =
+                                root.lock().map_err(|_| js_error("Model lock failed"))?;
+                            let track = root
+                                .railway
+                                .tracks
+                                .get_mut(&track_id)
+                                .ok_or_else(|| js_error("Track not found"))?;
+                            track.name = name.to_string();
+                            serde_json::to_string(track).map_err(|error| {
+                                js_error(format!("Failed to serialize track: {error}"))
+                            })
+                        },
+                    )),
+                )
+                .map_err(|error| error.to_string())?;
+        }
+
+        {
+            let root = Arc::clone(&working_root);
+            let operations = Arc::clone(&operation_count);
+            globals
+                .set(
+                    "_weaverailTracksRemove",
+                    Func::from(MutFn::from(
+                        move |_ctx: Ctx, id: String| -> rquickjs::Result<()> {
+                            if operations.fetch_add(1, Ordering::SeqCst) >= 256 {
+                                return Err(js_error("Script operation limit exceeded"));
+                            }
+                            let track_id = parse_track_id(&id)?;
+                            let mut root =
+                                root.lock().map_err(|_| js_error("Model lock failed"))?;
+                            root.railway.delete_track(track_id).map_err(|error| {
+                                js_error(format!("Failed to remove track: {error}"))
+                            })?;
+                            Ok(())
+                        },
+                    )),
+                )
+                .map_err(|error| error.to_string())?;
         }
 
         let api = r#"
@@ -364,7 +437,9 @@ var weaverail = {
                 return Err(message);
             }
         };
-        ctx.globals().set("__script_output__", output).map_err(|error| error.to_string())?;
+        ctx.globals()
+            .set("__script_output__", output)
+            .map_err(|error| error.to_string())?;
         Ok(())
     })?;
 
@@ -374,11 +449,13 @@ var weaverail = {
         .clone();
     let final_root = final_root;
     let change_count = operation_count.load(Ordering::SeqCst);
-    let output = session.context.with(|ctx| {
-        ctx.globals().get("__script_output__").unwrap_or_default()
-    });
+    let output = session
+        .context
+        .with(|ctx| ctx.globals().get("__script_output__").unwrap_or_default());
     let mut final_root = final_root;
-    final_root.validate().map_err(|error| format!("Transaction validation failed: {error}"))?;
+    final_root
+        .validate()
+        .map_err(|error| format!("Transaction validation failed: {error}"))?;
     final_root.version = initial_root.version;
     Ok((final_root, change_count, output))
 }
@@ -485,7 +562,13 @@ throw new Error("abort");
 "#;
 
         assert!(
-            execute_quickjs(source, &initial, Duration::from_secs(1), &mut ScriptSession::new().unwrap()).is_err()
+            execute_quickjs(
+                source,
+                &initial,
+                Duration::from_secs(1),
+                &mut ScriptSession::new().unwrap()
+            )
+            .is_err()
         );
     }
 
@@ -493,8 +576,13 @@ throw new Error("abort");
     fn forbidden_api_is_rejected_before_execution() {
         let initial = WeaverailProject::default();
         assert!(
-            execute_quickjs("fetch('https://example.com')", &initial, Duration::from_secs(1), &mut ScriptSession::new().unwrap())
-                .is_err()
+            execute_quickjs(
+                "fetch('https://example.com')",
+                &initial,
+                Duration::from_secs(1),
+                &mut ScriptSession::new().unwrap()
+            )
+            .is_err()
         );
     }
 
@@ -502,8 +590,13 @@ throw new Error("abort");
     fn variables_persist_between_interactive_blocks() {
         let initial = WeaverailProject::default();
         let mut session = ScriptSession::new().unwrap();
-        execute_quickjs("const answer = 42;", &initial, Duration::from_secs(1), &mut session)
-            .unwrap();
+        execute_quickjs(
+            "const answer = 42;",
+            &initial,
+            Duration::from_secs(1),
+            &mut session,
+        )
+        .unwrap();
         let (_, _, output) = execute_quickjs(
             "console.log(answer);",
             &initial,

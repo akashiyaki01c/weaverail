@@ -1,12 +1,15 @@
 use weaverail_model::{
     error::ModelError,
-    model::{WeaverailProject, TrainType, TrainTypeId},
+    model::{TrainType, TrainTypeId, WeaverailProject},
 };
 
 /// 列車種別を新規登録する。
 ///
 /// すでに同じ ID が存在する場合は `ModelError::DuplicateKey` を返す。
-pub fn add_train_type(root: &mut WeaverailProject, train_type: TrainType) -> Result<(), ModelError> {
+pub fn add_train_type(
+    root: &mut WeaverailProject,
+    train_type: TrainType,
+) -> Result<(), ModelError> {
     root.railway.add_train_type(train_type)
 }
 
@@ -21,7 +24,10 @@ pub fn delete_train_type(
 /// 列車種別名で検索する。
 ///
 /// `None` を返すのは見つからない場合のみで、検索結果は `&TrainType` の参照として返す。
-pub fn find_train_type_by_name<'a>(root: &'a WeaverailProject, name: &str) -> Option<&'a TrainType> {
+pub fn find_train_type_by_name<'a>(
+    root: &'a WeaverailProject,
+    name: &str,
+) -> Option<&'a TrainType> {
     root.railway.find_train_type_by_name(name)
 }
 
@@ -47,16 +53,18 @@ mod tests {
     #[test]
     fn operation_find_train_type_by_name_matches_model_behavior() {
         let mut root = WeaverailProject::default();
-        root.railway.add_train_type(TrainType::new(
-            TrainTypeId::new(WeaverailId::new(1)),
-            "普通",
-        ))
-        .unwrap();
-        root.railway.add_train_type(TrainType::new(
-            TrainTypeId::new(WeaverailId::new(2)),
-            "快速",
-        ))
-        .unwrap();
+        root.railway
+            .add_train_type(TrainType::new(
+                TrainTypeId::new(WeaverailId::new(1)),
+                "普通",
+            ))
+            .unwrap();
+        root.railway
+            .add_train_type(TrainType::new(
+                TrainTypeId::new(WeaverailId::new(2)),
+                "快速",
+            ))
+            .unwrap();
 
         assert_eq!(find_train_type_by_name(&root, "普通").unwrap().name, "普通");
         assert!(find_train_type_by_name(&root, "特急").is_none());

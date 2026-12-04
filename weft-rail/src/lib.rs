@@ -57,16 +57,10 @@ pub fn weave(
     Ok(result)
 }
 
-
 #[test]
 fn weave_test() {
     let test_data = weaverail_testdata::project::get_test_data();
-    let timetable_id = test_data
-        .railway.timetables
-        .values()
-        .next()
-        .unwrap()
-        .id;
+    let timetable_id = test_data.railway.timetables.values().next().unwrap().id;
 
     let result = weave(&test_data, timetable_id).unwrap();
     assert!(!result.is_empty());

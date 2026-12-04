@@ -1,6 +1,6 @@
 use weaverail_model::{
     error::ModelError,
-    model::{WeaverailProject, Timetable, TimetableId},
+    model::{Timetable, TimetableId, WeaverailProject},
 };
 
 /// 時刻表を追加する。
@@ -19,13 +19,21 @@ pub fn delete_timetable(
 }
 
 /// 時刻表に含まれる列車順序と駅間参照が整合しているか検証する。
-pub fn validate_timetable(root: &WeaverailProject, timetable_id: TimetableId) -> Result<(), ModelError> {
-        let report = crate::validation::Validator::with_default_rules().validate_scope(
+pub fn validate_timetable(
+    root: &WeaverailProject,
+    timetable_id: TimetableId,
+) -> Result<(), ModelError> {
+    let report = crate::validation::Validator::with_default_rules().validate_scope(
         root,
-        crate::validation::ValidationScope::Object(weaverail_model::identity::ObjectId::from(timetable_id)),
+        crate::validation::ValidationScope::Object(weaverail_model::identity::ObjectId::from(
+            timetable_id,
+        )),
     );
     let prefix = format!("railway.timetables[{timetable_id}]");
-    if report.errors().any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix))) {
+    if report
+        .errors()
+        .any(|d| d.path.as_deref().is_some_and(|p| p.starts_with(&prefix)))
+    {
         return Err(ModelError::ObjectNotFound);
     }
     root.railway

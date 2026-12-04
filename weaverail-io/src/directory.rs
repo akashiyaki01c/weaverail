@@ -36,11 +36,10 @@ fn read_ron<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, WeaverailI
 }
 
 fn write_ron<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), WeaverailIoError> {
-    if let Some(parent) = path.parent() {
-        if !parent.exists() {
+    if let Some(parent) = path.parent()
+        && !parent.exists() {
             std::fs::create_dir_all(parent)?;
         }
-    }
     let text = ron::ser::to_string_pretty(value, pretty_config())?;
     std::fs::write(path, text)?;
     Ok(())
