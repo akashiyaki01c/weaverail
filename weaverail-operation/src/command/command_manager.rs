@@ -13,6 +13,10 @@ pub struct CommandManager {
     redo_stack: Vec<Box<dyn Command>>,
     /// コマンド実行時にイベントを通知する emitter
     pub emitter: Box<dyn EventEmitter>,
+    /// 現在開いているファイルパス（未保存の新規プロジェクトは None）
+    pub file_path: Option<std::path::PathBuf>,
+    /// 最後に保存した時点の version
+    pub saved_version: u32,
 }
 
 impl CommandManager {
@@ -23,6 +27,8 @@ impl CommandManager {
             project: WeaverailProject::default(),
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
+            file_path: None,
+            saved_version: 0,
         }
     }
 
@@ -71,6 +77,28 @@ impl CommandManager {
     /// プロジェクトバージョンを進める
     fn bump_version(&mut self) {
         self.project.version = self.project.version.wrapping_add(1);
+    }
+
+    /// プロジェクトを置き換え、履歴を消去する
+    pub fn load_project(&mut self, project: WeaverailProject, file_path: Option<std::path::PathBuf>) {
+        self.project = project;
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.saved_version = self.project.version;
+        self.file_path = file_path;
+    }
+
+    /// 現在の状態を保存済みとして記録する
+    pub fn mark_saved(&mut self, file_path: Option<std::path::PathBuf>) {
+        if let Some(path) = file_path {
+            self.file_path = Some(path);
+        }
+        self.saved_version = self.project.version;
+    }
+
+    /// 未保存の変更があるか
+    pub fn is_dirty(&self) -> bool {
+        self.project.version != self.saved_version
     }
 
     /// Undo 可能かを返す

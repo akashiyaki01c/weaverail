@@ -30,6 +30,12 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             crate::command::data::get_project,
+            crate::command::project_io::get_project_file_info,
+            crate::command::project_io::new_project,
+            crate::command::project_io::open_project_dialog,
+            crate::command::project_io::open_project_folder_dialog,
+            crate::command::project_io::save_project,
+            crate::command::project_io::save_project_as_dialog,
             crate::command::data::get_stations,
             crate::command::data::get_tracks,
             crate::command::data::get_segments,

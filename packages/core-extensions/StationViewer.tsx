@@ -113,14 +113,14 @@ function StationViewer() {
       <Table>
       <Table.Thead>
         <Table.Tr>
-		  <Table.Th>駅名</Table.Th>
+      <Table.Th>駅名</Table.Th>
           <Table.Th>ID</Table.Th>
           <Table.Th>操作</Table.Th>
         </Table.Tr>
       </Table.Thead>
-	  <Table.Tbody>
-		{components}
-	  </Table.Tbody>
+    <Table.Tbody>
+    {components}
+    </Table.Tbody>
       </Table>
     </Stack>
   );

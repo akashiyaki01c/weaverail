@@ -20,6 +20,7 @@ use weft_rail::{make_node, ripple::ripple_node, sort};
 
 pub mod data;
 pub mod line;
+pub mod project_io;
 pub mod script;
 pub mod station;
 pub mod template_train;

@@ -70,6 +70,9 @@ pub enum CommandError {
     /// Mutex のロック取得に失敗した
     #[error("failed to lock mutex.")]
     MutexLockError,
+    /// 操作に失敗した（メッセージ付き）
+    #[error("{0}")]
+    Message(String),
 }
 
 pub use command_manager::CommandManager;

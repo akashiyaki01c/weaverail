@@ -61,14 +61,14 @@ fn add_stations(manager: &mut CommandManager) {
         if sta_name.contains("\t") {
             let cell: Vec<&str> = sta_name.split("\t").collect();
             let station = Station::new(StationId::new(manager.project.id_issuer.next()), cell[0]);
-            manager.execute(Box::new(AddStationCommand::new(station.clone())));
+            let _ = manager.execute(Box::new(AddStationCommand::new(station.clone())));
             for track_name in cell[1].split(",") {
                 let track = Track::new(
                     TrackId::new(manager.project.id_issuer.next()),
                     station.id,
                     track_name,
                 );
-                manager.execute(Box::new(AddTrackCommand::new(track)));
+                let _ = manager.execute(Box::new(AddTrackCommand::new(track)));
             }
         } else {
             let id = manager.project.id_issuer.next();
@@ -140,14 +140,14 @@ fn add_new_stations(manager: &mut CommandManager) {
             .properties
             .set("jisha", Heddle::Boolean(jisha == "TRUE"));
 
-        manager.execute(Box::new(AddStationCommand::new(station.clone())));
+        let _ = manager.execute(Box::new(AddStationCommand::new(station.clone())));
         for track_name in track_list.split(",") {
             let track = Track::new(
                 TrackId::new(manager.project.id_issuer.next()),
                 station.id,
                 track_name,
             );
-            manager.execute(Box::new(AddTrackCommand::new(track)));
+            let _ = manager.execute(Box::new(AddTrackCommand::new(track)));
         }
     }
 }

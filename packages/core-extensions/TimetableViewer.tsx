@@ -4,11 +4,13 @@ import { WeaverailExtension } from "@weaverail/extensions";
 import { WeaverailApi } from "@weaverail/api";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useProjectEvents } from "../app/src/useProjectEvents";
+import { useSelection } from "../app/src/SelectionContext";
 import type { Timetable } from "@weaverail/types";
 import { EmptyMessage } from "./EmptyMessage";
 
 export function TimetableViewer() {
   const { manager } = useExtensionManager();
+  const { selectTimetable, clearSelection } = useSelection();
   const [timetables, setTimetables] = useState<Record<string, Timetable>>({});
   const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export function TimetableViewer() {
   };
 
   const remove = async (id: string) => {
-    try { setError(null); await manager.api.ops.timetable.removeTimetable(id); await reload(); }
+    try { setError(null); await manager.api.ops.timetable.removeTimetable(id); clearSelection(); await reload(); }
     catch (e) { setError(String(e)); }
   };
 
@@ -75,7 +77,7 @@ export function TimetableViewer() {
                     <Button size="xs" variant="subtle" onClick={() => setEditingId(null)}>取消</Button>
                   </Group>
                 ) : (
-                  <Button variant="subtle" size="compact-xs" onClick={() => { setEditingId(timetable.id); setEditingName(timetable.name); }}>{timetable.name}</Button>
+                  <Button variant="subtle" size="compact-xs" onClick={() => { setEditingId(timetable.id); setEditingName(timetable.name); selectTimetable(timetable.id, timetable.name); }}>{timetable.name}</Button>
                 )}
               </Table.Td>
               <Table.Td>{timetable.id}</Table.Td>
