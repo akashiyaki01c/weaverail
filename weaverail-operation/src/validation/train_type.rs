@@ -42,3 +42,37 @@ impl ValidationRule for TrainTypeNameNotEmptyRule {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::validation;
+    use weaverail_model::model::{
+        TrainType, WeaverailProject, id::WeaverailId, train_type::TrainTypeId,
+    };
+
+    #[test]
+    fn train_type_name_must_not_be_empty() {
+        let mut project = WeaverailProject::default();
+        let id = TrainTypeId::new(WeaverailId::new(1));
+        project
+            .railway
+            .add_train_type(TrainType::new(id, ""))
+            .unwrap();
+        let report =
+            validation::validate_scope(&project, ValidationScope::Kind(ObjectKind::TrainType));
+        assert!(!report.is_ok());
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule_id == "train_type.name.not_empty")
+        );
+
+        project.railway.train_types.get_mut(&id).unwrap().name = "普通".to_string();
+        assert!(
+            validation::validate_scope(&project, ValidationScope::Kind(ObjectKind::TrainType))
+                .is_ok()
+        );
+    }
+}

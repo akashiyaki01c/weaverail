@@ -344,4 +344,328 @@ mod tests {
             Err(CommandError::TargetObjectNotFound)
         );
     }
+
+    struct Fixture {
+        root: WeaverailProject,
+        station_a: weaverail_model::model::station::StationId,
+        station_b: weaverail_model::model::station::StationId,
+        segment_ab: weaverail_model::model::line_segment::LineSegmentId,
+        train_id: TemplateTrainId,
+    }
+
+    fn template_station(
+        id: u32,
+        station_id: weaverail_model::model::station::StationId,
+    ) -> TemplateTrainStation {
+        TemplateTrainStation {
+            id: weaverail_model::model::template_train::TemplateTrainStationId::new(
+                WeaverailId::new(id),
+            ),
+            station_id,
+            ..Default::default()
+        }
+    }
+
+    fn template_segment(
+        id: u32,
+        segment_id: weaverail_model::model::line_segment::LineSegmentId,
+        is_reversed: bool,
+    ) -> TemplateTrainSegment {
+        TemplateTrainSegment {
+            id: weaverail_model::model::template_train::TemplateTrainSegmentId::new(
+                WeaverailId::new(id),
+            ),
+            segment_id,
+            is_reversed,
+            ..Default::default()
+        }
+    }
+
+    fn fixture() -> Fixture {
+        use weaverail_model::model::{
+            LineSegment, Station, line_segment::LineSegmentId, station::StationId,
+        };
+
+        let mut root = WeaverailProject::default();
+        let station_a = StationId::new(WeaverailId::new(1));
+        let station_b = StationId::new(WeaverailId::new(2));
+        let segment_ab = LineSegmentId::new(WeaverailId::new(10));
+        root.railway
+            .add_station(Station::new(station_a, "A"))
+            .unwrap();
+        root.railway
+            .add_station(Station::new(station_b, "B"))
+            .unwrap();
+        root.railway
+            .add_segment(LineSegment::new(segment_ab, station_a, station_b))
+            .unwrap();
+
+        let train_id = TemplateTrainId::new(WeaverailId::new(20));
+        root.railway
+            .add_template_train(TemplateTrain {
+                id: train_id,
+                name: "上り".to_string(),
+                start_station: template_station(1, station_a),
+                ..Default::default()
+            })
+            .unwrap();
+
+        Fixture {
+            root,
+            station_a,
+            station_b,
+            segment_ab,
+            train_id,
+        }
+    }
+
+    fn push_ab(f: &mut Fixture) {
+        let mut command = PushFrontTemplateTrainSegmentCommand::new(
+            f.train_id,
+            template_segment(1, f.segment_ab, true),
+            template_station(2, f.station_b),
+        );
+        command
+            .redo(&mut f.root, &crate::command::EmptyEventEmitter)
+            .unwrap();
+    }
+
+    fn referencing_train(f: &mut Fixture, station_id: weaverail_model::model::station::StationId) {
+        use weaverail_model::model::{TemplateSegment, TimetableId, Train, TrainId};
+
+        let mut train = Train::new(
+            TrainId::new(WeaverailId::new(30)),
+            TimetableId::new(WeaverailId::new(40)),
+        );
+        train.template_segments.push(TemplateSegment {
+            template_train_id: f.train_id,
+            start_station_id: station_id,
+            end_station_id: f.station_b,
+        });
+        f.root.railway.add_train(train).unwrap();
+    }
+
+    #[test]
+    fn add_and_remove_template_train_commands_roundtrip() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let train = TemplateTrain {
+            id: TemplateTrainId::new(WeaverailId::new(1)),
+            name: "下り".to_string(),
+            ..Default::default()
+        };
+
+        let mut add = AddTemplateTrainCommand::new(train.clone());
+        add.redo(&mut root, &emitter).unwrap();
+        assert_eq!(root.railway.template_trains[&train.id], train);
+        add.undo(&mut root, &emitter).unwrap();
+        assert!(root.railway.template_trains.is_empty());
+
+        root.railway.add_template_train(train.clone()).unwrap();
+        let mut remove = RemoveTemplateTrainCommand::new(train.id);
+        remove.redo(&mut root, &emitter).unwrap();
+        assert!(root.railway.template_trains.is_empty());
+        remove.undo(&mut root, &emitter).unwrap();
+        assert_eq!(root.railway.template_trains[&train.id], train);
+    }
+
+    #[test]
+    fn add_template_train_command_rejects_duplicate_id() {
+        let mut f = fixture();
+        let emitter = crate::command::EmptyEventEmitter;
+        let train = f.root.railway.template_trains[&f.train_id].clone();
+        let mut command = AddTemplateTrainCommand::new(train);
+        assert_eq!(
+            command.redo(&mut f.root, &emitter),
+            Err(CommandError::ModelError(
+                weaverail_model::error::ModelError::DuplicateKey
+            ))
+        );
+    }
+
+    #[test]
+    fn remove_template_train_command_rejects_missing_train() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let mut command =
+            RemoveTemplateTrainCommand::new(TemplateTrainId::new(WeaverailId::new(99)));
+        assert_eq!(
+            command.redo(&mut root, &emitter),
+            Err(CommandError::ModelError(
+                weaverail_model::error::ModelError::ObjectNotFound
+            ))
+        );
+        assert!(command.undo(&mut root, &emitter).is_ok());
+    }
+
+    #[test]
+    fn push_front_template_segment_adds_and_undoes() {
+        let mut f = fixture();
+        let emitter = crate::command::EmptyEventEmitter;
+        let station = template_station(2, f.station_b);
+        let mut command = PushFrontTemplateTrainSegmentCommand::new(
+            f.train_id,
+            template_segment(1, f.segment_ab, true),
+            station.clone(),
+        );
+
+        command.redo(&mut f.root, &emitter).unwrap();
+        let sections = &f.root.railway.template_trains[&f.train_id].segments;
+        assert_eq!(sections.len(), 1);
+        assert_eq!(sections[0].station, station);
+
+        command.undo(&mut f.root, &emitter).unwrap();
+        assert!(
+            f.root.railway.template_trains[&f.train_id]
+                .segments
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn push_front_template_segment_rejects_disconnected_segment() {
+        use weaverail_model::model::{LineSegment, line_segment::LineSegmentId};
+
+        let mut f = fixture();
+        f.root
+            .railway
+            .add_segment(LineSegment::new(
+                LineSegmentId::new(WeaverailId::new(11)),
+                f.station_b,
+                f.station_b,
+            ))
+            .unwrap();
+        let mut command = PushFrontTemplateTrainSegmentCommand::new(
+            f.train_id,
+            template_segment(1, LineSegmentId::new(WeaverailId::new(11)), false),
+            template_station(2, f.station_b),
+        );
+        assert_eq!(
+            command.redo(&mut f.root, &crate::command::EmptyEventEmitter),
+            Err(CommandError::ModelError(
+                weaverail_model::error::ModelError::Error
+            ))
+        );
+    }
+
+    #[test]
+    fn push_front_template_segment_undo_checks_train_and_section() {
+        let mut f = fixture();
+        let emitter = crate::command::EmptyEventEmitter;
+
+        let mut missing = PushFrontTemplateTrainSegmentCommand::new(
+            TemplateTrainId::new(WeaverailId::new(99)),
+            template_segment(1, f.segment_ab, true),
+            template_station(2, f.station_b),
+        );
+        assert_eq!(
+            missing.undo(&mut f.root, &emitter),
+            Err(CommandError::TargetObjectNotFound)
+        );
+
+        let mut inconsistent = PushFrontTemplateTrainSegmentCommand::new(
+            f.train_id,
+            template_segment(1, f.segment_ab, true),
+            template_station(2, f.station_b),
+        );
+        assert_eq!(
+            inconsistent.undo(&mut f.root, &emitter),
+            Err(CommandError::Inconsistent)
+        );
+
+        push_ab(&mut f);
+        inconsistent.segment = template_segment(99, f.segment_ab, true);
+        assert_eq!(
+            inconsistent.undo(&mut f.root, &emitter),
+            Err(CommandError::Inconsistent)
+        );
+    }
+
+    #[test]
+    fn pop_back_template_segment_roundtrips() {
+        let mut f = fixture();
+        push_ab(&mut f);
+        let emitter = crate::command::EmptyEventEmitter;
+        let before = f.root.railway.template_trains[&f.train_id].segments.clone();
+        let mut command = PopBackTemplateTrainSegmentCommand::new(f.train_id);
+
+        command.redo(&mut f.root, &emitter).unwrap();
+        assert!(
+            f.root.railway.template_trains[&f.train_id]
+                .segments
+                .is_empty()
+        );
+        command.undo(&mut f.root, &emitter).unwrap();
+        assert_eq!(f.root.railway.template_trains[&f.train_id].segments, before);
+    }
+
+    #[test]
+    fn pop_commands_reject_empty_and_unprepared_state() {
+        let mut f = fixture();
+        let emitter = crate::command::EmptyEventEmitter;
+
+        let mut pop_back = PopBackTemplateTrainSegmentCommand::new(f.train_id);
+        assert_eq!(
+            pop_back.redo(&mut f.root, &emitter),
+            Err(CommandError::TargetObjectNotFound)
+        );
+        let mut pop_front = PopFrontTemplateTrainSegmentCommand::new(f.train_id);
+        assert_eq!(
+            pop_front.redo(&mut f.root, &emitter),
+            Err(CommandError::TargetObjectNotFound)
+        );
+        assert_eq!(
+            pop_back.undo(&mut f.root, &emitter),
+            Err(CommandError::Inconsistent)
+        );
+        assert_eq!(
+            pop_front.undo(&mut f.root, &emitter),
+            Err(CommandError::Inconsistent)
+        );
+    }
+
+    #[test]
+    fn pop_commands_reject_referenced_stations() {
+        let mut f = fixture();
+        push_ab(&mut f);
+        let station_b = f.station_b;
+        referencing_train(&mut f, station_b);
+        let mut pop_back = PopBackTemplateTrainSegmentCommand::new(f.train_id);
+        assert_eq!(
+            pop_back.redo(&mut f.root, &crate::command::EmptyEventEmitter),
+            Err(CommandError::ModelError(
+                weaverail_model::error::ModelError::ExternalReferenced
+            ))
+        );
+
+        let mut f = fixture();
+        push_ab(&mut f);
+        let station_a = f.station_a;
+        referencing_train(&mut f, station_a);
+        let mut pop_front = PopFrontTemplateTrainSegmentCommand::new(f.train_id);
+        assert_eq!(
+            pop_front.redo(&mut f.root, &crate::command::EmptyEventEmitter),
+            Err(CommandError::ModelError(
+                weaverail_model::error::ModelError::ExternalReferenced
+            ))
+        );
+    }
+
+    #[test]
+    fn pop_front_template_segment_roundtrips() {
+        let mut f = fixture();
+        push_ab(&mut f);
+        let emitter = crate::command::EmptyEventEmitter;
+        let before = f.root.railway.template_trains[&f.train_id].segments.clone();
+        let mut command = PopFrontTemplateTrainSegmentCommand::new(f.train_id);
+
+        command.redo(&mut f.root, &emitter).unwrap();
+        assert!(
+            f.root.railway.template_trains[&f.train_id]
+                .segments
+                .is_empty()
+        );
+        command.undo(&mut f.root, &emitter).unwrap();
+        assert_eq!(f.root.railway.template_trains[&f.train_id].segments, before);
+    }
 }

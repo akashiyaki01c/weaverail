@@ -83,3 +83,147 @@ impl CommandManager {
         !self.redo_stack.is_empty()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::command::{
+        CommandError, EmptyEventEmitter,
+        station::{AddStationCommand, RemoveStationCommand},
+    };
+    use weaverail_model::{
+        error::ModelError,
+        event::EmitEventType,
+        model::{Station, WeaverailProject, id::WeaverailId, station::StationId},
+    };
+
+    fn station(id: u32) -> Station {
+        Station::new(StationId::new(WeaverailId::new(id)), "駅")
+    }
+
+    struct CountingEmitter(std::sync::Mutex<Vec<EmitEventType>>);
+    impl CountingEmitter {
+        fn new() -> Self {
+            Self(std::sync::Mutex::new(Vec::new()))
+        }
+    }
+    impl EventEmitter for CountingEmitter {
+        fn emit(&self, event: EmitEventType, _payload: &str) {
+            self.0.lock().unwrap().push(event);
+        }
+    }
+
+    struct FailingCommand;
+    impl Command for FailingCommand {
+        fn redo(
+            &mut self,
+            _obj: &mut WeaverailProject,
+            _emitter: &dyn EventEmitter,
+        ) -> Result<(), CommandError> {
+            Err(CommandError::ModelError(ModelError::ObjectNotFound))
+        }
+        fn undo(
+            &mut self,
+            _obj: &mut WeaverailProject,
+            _emitter: &dyn EventEmitter,
+        ) -> Result<(), CommandError> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn new_starts_empty() {
+        let manager = CommandManager::new(Box::new(EmptyEventEmitter));
+        assert!(manager.project.railway.stations.is_empty());
+        assert!(!manager.undoable());
+        assert!(!manager.redoable());
+        assert_eq!(manager.project.version, 0);
+    }
+
+    #[test]
+    fn execute_undo_redo_manage_history_and_version() {
+        let mut manager = CommandManager::new(Box::new(EmptyEventEmitter));
+        manager.execute(Box::new(AddStationCommand::new(station(1))));
+
+        assert!(manager.undoable());
+        assert!(!manager.redoable());
+        assert_eq!(manager.project.railway.stations.len(), 1);
+        assert_eq!(manager.project.version, 1);
+
+        let undo = manager.undo().unwrap();
+        assert!(undo.is_ok());
+        assert!(!manager.undoable());
+        assert!(manager.redoable());
+        assert!(manager.project.railway.stations.is_empty());
+        assert_eq!(manager.project.version, 0);
+
+        let redo = manager.redo().unwrap();
+        assert!(redo.is_ok());
+        assert!(manager.undoable());
+        assert!(!manager.redoable());
+        assert_eq!(manager.project.railway.stations.len(), 1);
+        assert_eq!(manager.project.version, 1);
+    }
+
+    #[test]
+    fn execute_clears_redo_stack() {
+        let mut manager = CommandManager::new(Box::new(EmptyEventEmitter));
+        manager.execute(Box::new(AddStationCommand::new(station(1))));
+        manager.undo();
+        assert!(manager.redoable());
+
+        manager.execute(Box::new(AddStationCommand::new(station(2))));
+        assert!(!manager.redoable());
+        assert_eq!(manager.project.railway.stations.len(), 1);
+        assert!(
+            manager
+                .project
+                .railway
+                .stations
+                .contains_key(&StationId::new(WeaverailId::new(2)))
+        );
+    }
+
+    #[test]
+    fn failed_command_is_not_recorded() {
+        let mut manager = CommandManager::new(Box::new(EmptyEventEmitter));
+        manager.execute(Box::new(FailingCommand));
+        assert!(!manager.undoable());
+        assert_eq!(manager.project.version, 0);
+    }
+
+    #[test]
+    fn undo_and_redo_return_none_when_empty() {
+        let mut manager = CommandManager::new(Box::new(EmptyEventEmitter));
+        assert!(manager.undo().is_none());
+        assert!(manager.redo().is_none());
+    }
+
+    #[test]
+    fn command_error_is_propagated_from_history() {
+        let mut manager = CommandManager::new(Box::new(EmptyEventEmitter));
+        // Remove a station that does not exist: redo fails, so it is not recorded.
+        manager.execute(Box::new(RemoveStationCommand::new(StationId::new(
+            WeaverailId::new(99),
+        ))));
+        assert!(!manager.undoable());
+    }
+
+    #[test]
+    fn emitter_is_called_by_commands() {
+        let emitter = Box::new(CountingEmitter::new());
+        // keep a raw pointer for inspection through Arc-like pattern by using a separate check:
+        // easier to use a shared emitter via Arc in test; but trait needs Box. Use std::sync::Arc.
+        struct ArcEmitter(std::sync::Arc<std::sync::Mutex<Vec<EmitEventType>>>);
+        impl EventEmitter for ArcEmitter {
+            fn emit(&self, event: EmitEventType, _payload: &str) {
+                self.0.lock().unwrap().push(event);
+            }
+        }
+        let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut manager = CommandManager::new(Box::new(ArcEmitter(events.clone())));
+        manager.execute(Box::new(AddStationCommand::new(station(1))));
+        assert_eq!(*events.lock().unwrap(), vec![EmitEventType::StationAdded]);
+        let _ = emitter;
+    }
+}

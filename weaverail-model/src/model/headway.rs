@@ -27,8 +27,8 @@ use crate::model::{line_segment::LineSegmentId, station::StationId, time::Time, 
     Debug,
     Serialize,
     Deserialize,
+    Default,
 )]
-#[derive(Default)]
 pub enum HeadwayKind {
     /// 着々時隔 / 着通時隔 / 通着時隔（別番線の到着同士）
     #[default]
@@ -60,8 +60,8 @@ pub enum HeadwayKind {
     Debug,
     Serialize,
     Deserialize,
+    Default,
 )]
-#[derive(Default)]
 pub enum StopPattern {
     /// 前列車も次列車も停車する。
     #[default]
@@ -85,7 +85,6 @@ impl StopPattern {
         }
     }
 }
-
 
 /// 別番線の到着同士（着々 / 着通 / 通着）の時隔。
 ///
@@ -285,7 +284,6 @@ pub struct HeadwayCondition {
     /// 次列車の番線
     pub following_track_id: Option<TrackId>,
 }
-
 
 /// 駅ごとの固有時隔。
 ///

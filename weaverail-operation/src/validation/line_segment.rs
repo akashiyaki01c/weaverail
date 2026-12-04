@@ -108,3 +108,56 @@ impl ValidationRule for SegmentEndpointsDistinctRule {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::validation;
+    use weaverail_model::model::{
+        LineSegment, Station, WeaverailProject, id::WeaverailId, line_segment::LineSegmentId,
+        station::StationId,
+    };
+
+    #[test]
+    fn line_segment_validation_reports_missing_endpoints_and_self_loop() {
+        let mut project = WeaverailProject::default();
+        let a = StationId::new(WeaverailId::new(1));
+        let seg_id = LineSegmentId::new(WeaverailId::new(2));
+        project
+            .railway
+            .segments
+            .insert(seg_id, LineSegment::new(seg_id, a, a));
+        let report =
+            validation::validate_scope(&project, ValidationScope::Kind(ObjectKind::Segment));
+        let codes: Vec<_> = report.diagnostics.iter().map(|d| d.rule_id).collect();
+        assert!(codes.contains(&"segment.endpoint.distinct"));
+        assert!(codes.contains(&"segment.endpoint.exists"));
+        // self-loop is warning only
+        assert!(
+            report
+                .warnings()
+                .any(|d| d.rule_id == "segment.endpoint.distinct")
+        );
+        assert!(codes.contains(&"segment.endpoint.exists"));
+        // self-loop is warning only
+        assert!(
+            report
+                .warnings()
+                .any(|d| d.rule_id == "segment.endpoint.distinct")
+        );
+
+        let b = StationId::new(WeaverailId::new(3));
+        project.railway.add_station(Station::new(a, "A")).unwrap();
+        project.railway.add_station(Station::new(b, "B")).unwrap();
+        project
+            .railway
+            .segments
+            .get_mut(&seg_id)
+            .unwrap()
+            .end_station = b;
+        assert!(
+            validation::validate_scope(&project, ValidationScope::Kind(ObjectKind::Segment))
+                .is_ok()
+        );
+    }
+}

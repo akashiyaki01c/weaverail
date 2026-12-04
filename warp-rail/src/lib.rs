@@ -230,3 +230,206 @@ pub fn get_svg(
 
     Ok(ResultSvg { trains: result })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use weaverail_model::{
+        model::{
+            DiagramViewSegment, DiagramViewSettings, SegmentRef, TemplateTrain, TemplateTrainId,
+            TemplateTrainSection, TemplateTrainSegment, TemplateTrainSegmentId,
+            TemplateTrainStation, TemplateTrainStationId, id::WeaverailId,
+            line_segment::LineSegmentId, station::StationId, timetable::Timetable,
+        },
+        result_weft::{NodeId, WeftNode, WeftStopType, WeftTempObj},
+    };
+
+    fn id(v: u32) -> WeaverailId {
+        WeaverailId::new(v)
+    }
+
+    fn setup_project() -> (WeaverailProject, DiagramViewSettingsId, LineSegmentId) {
+        let mut root = WeaverailProject::default();
+        let s1 = StationId::new(id(1));
+        let s2 = StationId::new(id(2));
+        root.railway.add_station(Station::new(s1, "A")).unwrap();
+        root.railway.add_station(Station::new(s2, "B")).unwrap();
+        let seg = LineSegmentId::new(id(10));
+        root.railway
+            .add_segment(LineSegment::new(seg, s1, s2))
+            .unwrap();
+
+        let settings_id = DiagramViewSettingsId::new(id(20));
+        root.views.diagram_views.insert(
+            settings_id,
+            DiagramViewSettings {
+                id: settings_id,
+                name: "default".to_string(),
+                segments: vec![
+                    DiagramViewSegment::Black { scale: 2.0 },
+                    DiagramViewSegment::StationBetween {
+                        segment: SegmentRef {
+                            segment_id: seg,
+                            is_reversed: false,
+                        },
+                    },
+                ],
+                properties: weaverail_model::model::ExtensionProperty::new(),
+            },
+        );
+
+        (root, settings_id, seg)
+    }
+
+    #[test]
+    fn warp_coords_uses_blank_and_segment_running_time() {
+        let (mut root, settings_id, seg) = setup_project();
+        let mut template = TemplateTrain {
+            id: TemplateTrainId::new(id(30)),
+            name: "tpl".to_string(),
+            start_station: TemplateTrainStation {
+                id: TemplateTrainStationId::new(id(31)),
+                station_id: StationId::new(id(1)),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        template.segments.push(TemplateTrainSection {
+            segment: TemplateTrainSegment {
+                id: TemplateTrainSegmentId::new(id(32)),
+                segment_id: seg,
+                is_reversed: false,
+                running_time: Time::new(0, 5, 0),
+                ..Default::default()
+            },
+            station: TemplateTrainStation {
+                id: TemplateTrainStationId::new(id(33)),
+                station_id: StationId::new(id(2)),
+                ..Default::default()
+            },
+        });
+        root.railway.add_template_train(template).unwrap();
+
+        let coords = warp_coords(&root, settings_id).unwrap();
+        let coord = coords.get(&seg).unwrap();
+        assert_eq!(coord.upper_y, 240.0); // 2min * 2.0 scale
+        assert_eq!(coord.lower_y, 540.0); // + 5min
+        assert!(!coord.is_reversed);
+    }
+
+    #[test]
+    fn warp_stations_and_reversed_coords_work() {
+        let (mut root, settings_id, seg) = setup_project();
+        root.views
+            .diagram_views
+            .get_mut(&settings_id)
+            .unwrap()
+            .segments = vec![DiagramViewSegment::StationBetween {
+            segment: SegmentRef {
+                segment_id: seg,
+                is_reversed: true,
+            },
+        }];
+
+        let mut stations = warp_stations(&root, settings_id).unwrap();
+        stations.sort_by(|a, b| a.y_coord.total_cmp(&b.y_coord));
+        assert_eq!(stations.len(), 2);
+        assert_eq!(stations[0].name, "B");
+        assert_eq!(stations[0].y_coord, 0.0);
+        assert_eq!(stations[1].name, "A");
+        assert_eq!(stations[1].y_coord, 120.0);
+
+        let coords = warp_coords(&root, settings_id).unwrap();
+        let y_start = get_coord(&root, &coords, seg, StationId::new(id(1))).unwrap();
+        let y_end = get_coord(&root, &coords, seg, StationId::new(id(2))).unwrap();
+        assert_eq!(y_start, 120.0);
+        assert_eq!(y_end, 0.0);
+    }
+
+    #[test]
+    fn get_svg_builds_path_and_skips_empty() {
+        let (mut root, settings_id, seg) = setup_project();
+        root.views
+            .diagram_views
+            .get_mut(&settings_id)
+            .unwrap()
+            .segments = vec![DiagramViewSegment::StationBetween {
+            segment: SegmentRef {
+                segment_id: seg,
+                is_reversed: false,
+            },
+        }];
+
+        let timetable = Timetable::new(TimetableId::new(id(40)), "tt");
+
+        root.railway.add_timetable(timetable.clone()).unwrap();
+        let mut train = Train::new(TrainId::new(id(50)), timetable.id);
+        train.name = "T1".to_string();
+        root.railway.add_train(train.clone()).unwrap();
+
+        let mut obj = WeftTempObj::default();
+        obj.nodes.push(WeftNode {
+            node_id: NodeId::new(0),
+            station_id: StationId::new(id(1)),
+            train_id: train.id,
+            segment_id: seg,
+            track_id: TrackId::new(id(0)),
+            stop_type: WeftStopType::Stop,
+            edges: std::default::Default::default(),
+            node_type: NodeType::Departure,
+        });
+        obj.nodes.push(WeftNode {
+            node_id: NodeId::new(1),
+            station_id: StationId::new(id(2)),
+            train_id: train.id,
+            segment_id: seg,
+            track_id: TrackId::new(id(0)),
+            stop_type: WeftStopType::Stop,
+            edges: std::default::Default::default(),
+            node_type: NodeType::Arrival,
+        });
+
+        let coords = warp_coords(&root, settings_id).unwrap();
+        let svg = get_svg(
+            &root,
+            timetable.id,
+            &obj,
+            &[0, 1],
+            &[Time::new(0, 0, 0), Time::new(0, 2, 0)],
+            &coords,
+            DiagramLogicalConvert {
+                scale_x: 1.0,
+                scale_y: 1.0,
+                offset_x: 0.0,
+                offset_y: 0.0,
+            },
+            Time::new(0, 0, 0),
+            Time::new(1, 0, 0),
+        )
+        .unwrap();
+        assert_eq!(svg.trains.len(), 1);
+        assert!(svg.trains[0].path_string.contains("M 0,0 L 120,120"));
+
+        // outside range produces no train path
+        let empty = get_svg(
+            &root,
+            timetable.id,
+            &obj,
+            &[0, 1],
+            &[Time::new(2, 0, 0), Time::new(2, 1, 0)],
+            &coords,
+            DiagramLogicalConvert::default(),
+            Time::new(0, 0, 0),
+            Time::new(1, 0, 0),
+        )
+        .unwrap();
+        assert!(empty.trains.is_empty());
+    }
+
+    #[test]
+    fn missing_settings_returns_error() {
+        let root = WeaverailProject::default();
+        let err = warp_coords(&root, DiagramViewSettingsId::new(id(99))).unwrap_err();
+        assert_eq!(err, ModelError::ObjectNotFound);
+    }
+}

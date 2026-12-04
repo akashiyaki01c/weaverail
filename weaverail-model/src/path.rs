@@ -121,9 +121,7 @@ impl FromStr for ObjectPath {
                 segments.push(PathSegment::Field(name.to_string()));
                 rest = &rest[end..];
             } else if let Some(stripped) = rest.strip_prefix('.') {
-                let end = stripped
-                    .find(['.', '['])
-                    .unwrap_or(stripped.len());
+                let end = stripped.find(['.', '[']).unwrap_or(stripped.len());
                 let name = &stripped[..end];
                 if name.is_empty() {
                     return Err(PathError::Invalid(input.to_string()));

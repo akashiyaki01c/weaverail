@@ -41,3 +41,28 @@ impl Command for ScriptCommand {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use weaverail_model::model::{Station, id::WeaverailId, station::StationId};
+
+    #[test]
+    fn script_command_restores_previous_state() {
+        let old_root = WeaverailProject::default();
+        let mut new_root = WeaverailProject::default();
+        let station = Station::new(StationId::new(WeaverailId::new(1)), "梅田");
+        new_root.railway.add_station(station.clone()).unwrap();
+
+        let mut command = ScriptCommand::new(old_root, new_root.clone());
+        let mut target = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+
+        command.redo(&mut target, &emitter).unwrap();
+        assert_eq!(target, new_root);
+
+        command.undo(&mut target, &emitter).unwrap();
+        assert!(target.railway.stations.is_empty());
+        assert!(target.railway.tracks.is_empty());
+    }
+}
