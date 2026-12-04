@@ -133,3 +133,113 @@ impl Command for RenameLineCommand {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use weaverail_model::{error::ModelError, model::id::WeaverailId};
+
+    fn line_id(value: u32) -> LineId {
+        LineId::new(WeaverailId::new(value))
+    }
+
+    fn line(value: u32, name: &str) -> Line {
+        Line::new(line_id(value), name, &[])
+    }
+
+    #[test]
+    fn add_line_command_adds_and_removes() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let line = line(1, "神明線");
+        let mut command = AddLineCommand::new(line.clone());
+
+        command.redo(&mut root, &emitter).unwrap();
+        assert_eq!(root.railway.lines[&line.id], line);
+
+        command.undo(&mut root, &emitter).unwrap();
+        assert!(root.railway.lines.is_empty());
+    }
+
+    #[test]
+    fn add_line_command_rejects_duplicate_id() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let line = line(1, "神明線");
+        root.railway.add_line(line.clone()).unwrap();
+
+        let mut command = AddLineCommand::new(line);
+        assert_eq!(
+            command.redo(&mut root, &emitter),
+            Err(CommandError::ModelError(ModelError::DuplicateKey))
+        );
+    }
+
+    #[test]
+    fn remove_line_command_restores_line_on_undo() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let line = line(1, "神明線");
+        root.railway.add_line(line.clone()).unwrap();
+
+        let mut command = RemoveLineCommand::new(line.id);
+        command.redo(&mut root, &emitter).unwrap();
+        assert!(root.railway.lines.is_empty());
+
+        command.undo(&mut root, &emitter).unwrap();
+        assert_eq!(root.railway.lines[&line.id], line);
+    }
+
+    #[test]
+    fn remove_line_command_rejects_missing_line() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let mut command = RemoveLineCommand::new(line_id(99));
+
+        assert_eq!(
+            command.redo(&mut root, &emitter),
+            Err(CommandError::ModelError(ModelError::ObjectNotFound))
+        );
+    }
+
+    #[test]
+    fn remove_line_command_undo_without_redo_is_noop() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let mut command = RemoveLineCommand::new(line_id(1));
+
+        assert!(command.undo(&mut root, &emitter).is_ok());
+        assert!(root.railway.lines.is_empty());
+    }
+
+    #[test]
+    fn rename_line_command_restores_name() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let line = line(1, "old");
+        root.railway.add_line(line.clone()).unwrap();
+
+        let mut command = RenameLineCommand::new(line.id, "new");
+        command.redo(&mut root, &emitter).unwrap();
+        assert_eq!(root.railway.lines[&line.id].name, "new");
+
+        command.undo(&mut root, &emitter).unwrap();
+        assert_eq!(root.railway.lines[&line.id].name, "old");
+    }
+
+    #[test]
+    fn rename_line_command_rejects_missing_line() {
+        let mut root = WeaverailProject::default();
+        let emitter = crate::command::EmptyEventEmitter;
+        let mut command = RenameLineCommand::new(line_id(99), "new");
+
+        assert_eq!(
+            command.redo(&mut root, &emitter),
+            Err(CommandError::TargetObjectNotFound)
+        );
+        assert_eq!(
+            command.undo(&mut root, &emitter),
+            Err(CommandError::TargetObjectNotFound)
+        );
+    }
+}

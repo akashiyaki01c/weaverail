@@ -109,6 +109,22 @@ impl FromStr for ObjectId {
 mod tests {
     use super::*;
 
+    fn all_kinds() -> [(ObjectKind, &'static str); 11] {
+        [
+            (ObjectKind::Station, "STA"),
+            (ObjectKind::Track, "TRC"),
+            (ObjectKind::Segment, "SGM"),
+            (ObjectKind::Line, "LIN"),
+            (ObjectKind::TrainType, "TYP"),
+            (ObjectKind::TemplateTrain, "TTR"),
+            (ObjectKind::TemplateTrainSegment, "TSG"),
+            (ObjectKind::TemplateTrainStation, "TST"),
+            (ObjectKind::Timetable, "TBL"),
+            (ObjectKind::Train, "TRA"),
+            (ObjectKind::DiagramViewSettings, "DVS"),
+        ]
+    }
+
     #[test]
     fn object_id_equality() {
         let a = ObjectId::new(ObjectKind::Station, 1);
@@ -116,5 +132,40 @@ mod tests {
         let c = ObjectId::new(ObjectKind::Track, 1);
         assert_eq!(a, b);
         assert_ne!(a, c);
+    }
+
+    #[test]
+    fn prefixes_and_display() {
+        for (kind, prefix) in all_kinds() {
+            let id = ObjectId::new(kind, 42);
+            assert_eq!(id.prefix(), prefix);
+            assert_eq!(id.to_string(), format!("{prefix}_42"));
+        }
+    }
+
+    #[test]
+    fn from_str_roundtrips_every_kind() {
+        for (kind, prefix) in all_kinds() {
+            let id = ObjectId::new(kind, 7);
+            let text = format!("{prefix}_7");
+            assert_eq!(text.parse::<ObjectId>().unwrap(), id);
+            assert_eq!(id.to_string(), text);
+        }
+    }
+
+    #[test]
+    fn from_str_rejects_invalid_input() {
+        assert!("STA42".parse::<ObjectId>().is_err());
+        assert!("STA_".parse::<ObjectId>().is_err());
+        assert!("STA_abc".parse::<ObjectId>().is_err());
+        assert!("XXX_1".parse::<ObjectId>().is_err());
+    }
+
+    #[test]
+    fn serde_roundtrip() {
+        let id = ObjectId::new(ObjectKind::TemplateTrainStation, 123);
+        let encoded = ron::to_string(&id).unwrap();
+        let decoded: ObjectId = ron::from_str(&encoded).unwrap();
+        assert_eq!(decoded, id);
     }
 }
