@@ -6,6 +6,9 @@ authors.workspace = true
 description.workspace = true
 documentation.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 weaverail-model = { path = "../weaverail-model" }
 weaverail-testdata = { path = "../weaverail-testdata" }

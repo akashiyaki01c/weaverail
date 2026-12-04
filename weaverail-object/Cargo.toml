@@ -6,6 +6,9 @@ authors.workspace = true
 description.workspace = true
 documentation.workspace = true
 
+[lints]
+workspace = true
+
 [lib]
 proc-macro = true
 
