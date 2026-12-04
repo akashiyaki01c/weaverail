@@ -49,7 +49,7 @@ pub async fn add_station(
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
 
     let command_manager = &mut state.command_manager;
-    command_manager.execute(Box::new(command));
+    command_manager.execute(Box::new(command))?;
 
     Ok(())
 }
@@ -65,7 +65,7 @@ pub async fn remove_station(
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
 
     let command_manager = &mut state.command_manager;
-    command_manager.execute(Box::new(command));
+    command_manager.execute(Box::new(command))?;
 
     Ok(())
 }
@@ -80,7 +80,7 @@ pub async fn rename_station(
 ) -> Result<(), CommandError> {
     let command = RenameStationCommand::new(station_id, &name);
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    state.command_manager.execute(Box::new(command));
+    state.command_manager.execute(Box::new(command))?;
     Ok(())
 }
 

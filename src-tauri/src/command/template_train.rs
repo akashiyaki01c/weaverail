@@ -1,15 +1,18 @@
-//! テンプレート列車の駅間に関する IPC コマンドを定義するモジュール。
+//! テンプレート列車に関する IPC コマンドを定義するモジュール。
 
 use std::sync::Mutex;
 
 use weaverail_model::model::template_train::{
-    TemplateTrainId, TemplateTrainSection, TemplateTrainSegment, TemplateTrainSegmentId,
-    TemplateTrainStation, TemplateTrainStationId,
+    TemplateTrain, TemplateTrainId, TemplateTrainSection, TemplateTrainSegment,
+    TemplateTrainSegmentId, TemplateTrainStation, TemplateTrainStationId,
 };
 use weaverail_operation::{
     app::AppState,
     command::{
         CommandError,
+        template_train::{
+            AddTemplateTrainCommand, RemoveTemplateTrainCommand, RenameTemplateTrainCommand,
+        },
         template_train_segment::{
             AddTemplateTrainSegmentCommand, PopBackTemplateTrainSegmentCommand,
             PopFrontTemplateTrainSegmentCommand, UpdateTemplateTrainSectionCommand,
@@ -54,7 +57,7 @@ pub async fn add_template_train_segment(
             template_train_id,
             segment,
             station,
-        )));
+        )))?;
     Ok(())
 }
 
@@ -69,7 +72,7 @@ pub async fn pop_front_template_train_segment(
         .command_manager
         .execute(Box::new(PopFrontTemplateTrainSegmentCommand::new(
             template_train_id,
-        )));
+        )))?;
     Ok(())
 }
 
@@ -84,7 +87,7 @@ pub async fn pop_back_template_train_segment(
         .command_manager
         .execute(Box::new(PopBackTemplateTrainSegmentCommand::new(
             template_train_id,
-        )));
+        )))?;
     Ok(())
 }
 
@@ -103,6 +106,62 @@ pub async fn update_template_train_section(
             template_train_id,
             index,
             section,
-        )));
+        )))?;
+    Ok(())
+}
+
+/// 新しいテンプレート列車 ID を生成する。
+#[tauri::command]
+#[specta::specta]
+pub async fn new_template_train_id(
+    state: tauri::State<'_, Mutex<AppState>>,
+) -> Result<TemplateTrainId, CommandError> {
+    let state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    Ok(TemplateTrainId::new(
+        state.command_manager.project.id_issuer.next(),
+    ))
+}
+
+/// テンプレート列車を追加する。
+#[tauri::command]
+#[specta::specta]
+pub async fn add_template_train(
+    state: tauri::State<'_, Mutex<AppState>>,
+    template_train: TemplateTrain,
+) -> Result<(), CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state
+        .command_manager
+        .execute(Box::new(AddTemplateTrainCommand::new(template_train)))?;
+    Ok(())
+}
+
+/// テンプレート列車を削除する。
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_template_train(
+    state: tauri::State<'_, Mutex<AppState>>,
+    template_train_id: TemplateTrainId,
+) -> Result<(), CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state
+        .command_manager
+        .execute(Box::new(RemoveTemplateTrainCommand::new(template_train_id)))?;
+    Ok(())
+}
+
+/// テンプレート列車名を変更する。
+#[tauri::command]
+#[specta::specta]
+pub async fn rename_template_train(
+    state: tauri::State<'_, Mutex<AppState>>,
+    template_train_id: TemplateTrainId,
+    name: String,
+) -> Result<(), CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state.command_manager.execute(Box::new(RenameTemplateTrainCommand::new(
+        template_train_id,
+        &name,
+    )))?;
     Ok(())
 }

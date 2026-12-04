@@ -18,7 +18,7 @@ export interface WeaverailDataApi {
 	updateTemplateTrainSection(templateTrainId: TemplateTrainId, index: number, section: TemplateTrainSection): Promise<void>;
 	getTimetables(): Promise<{ [key in TimetableId]: Timetable }>;
 	getTrains(): Promise<{ [key in TrainId]: Train }>;
-	getSvg(timetableId: TimetableId, viewSettings: DiagramViewSettingsId, settings: DiagramLogicalConvert, startTime: Time, endTime: Time): Promise<ResultSvg>;
+	getSvg(timetableId: TimetableId, viewSettingsId: DiagramViewSettingsId, settings: DiagramLogicalConvert, startTime: Time, endTime: Time): Promise<ResultSvg>;
 	getWarpCoords(viewSettings: DiagramViewSettingsId): Promise<{ [key in LineSegmentId]: {
 		upper_y: number,
 		lower_y: number,

@@ -77,11 +77,11 @@ pub async fn debug_insert_train(
 
     state
         .command_manager
-        .execute(Box::new(AddTrainCommand::new(timetable_id, add_train)));
+        .execute(Box::new(AddTrainCommand::new(timetable_id, add_train)))?;
 
     let plan = plan_train_order(&state.command_manager.project, timetable_id, train_id)?;
     let command = SetTrainOrderCommand::new(&state.command_manager.project, plan);
-    state.command_manager.execute(Box::new(command));
+    state.command_manager.execute(Box::new(command))?;
 
     let _ = handle.emit(EmitEventType::TrainOrderChanged.into(), ());
 

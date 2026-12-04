@@ -30,12 +30,12 @@ impl CommandManager {
     ///
     /// `redo` が成功した場合、Undo スタックへ積み Redo スタックを消去する
     /// 失敗したコマンドは履歴に積まない
-    pub fn execute(&mut self, mut cmd: Box<dyn Command>) {
-        if cmd.redo(&mut self.project, self.emitter.as_ref()).is_ok() {
-            self.undo_stack.push(cmd);
-            self.redo_stack.clear();
-            self.bump_version();
-        }
+    pub fn execute(&mut self, mut cmd: Box<dyn Command>) -> Result<(), CommandError> {
+        cmd.redo(&mut self.project, self.emitter.as_ref())?;
+        self.undo_stack.push(cmd);
+        self.redo_stack.clear();
+        self.bump_version();
+        Ok(())
     }
 
     /// 直前のコマンドを取り消す
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn execute_undo_redo_manage_history_and_version() {
         let mut manager = CommandManager::new(Box::new(EmptyEventEmitter));
-        manager.execute(Box::new(AddStationCommand::new(station(1))));
+        manager.execute(Box::new(AddStationCommand::new(station(1)))).unwrap();
 
         assert!(manager.undoable());
         assert!(!manager.redoable());
@@ -168,11 +168,11 @@ mod tests {
     #[test]
     fn execute_clears_redo_stack() {
         let mut manager = CommandManager::new(Box::new(EmptyEventEmitter));
-        manager.execute(Box::new(AddStationCommand::new(station(1))));
+        manager.execute(Box::new(AddStationCommand::new(station(1)))).unwrap();
         manager.undo();
         assert!(manager.redoable());
 
-        manager.execute(Box::new(AddStationCommand::new(station(2))));
+        manager.execute(Box::new(AddStationCommand::new(station(2)))).unwrap();
         assert!(!manager.redoable());
         assert_eq!(manager.project.railway.stations.len(), 1);
         assert!(
@@ -187,7 +187,8 @@ mod tests {
     #[test]
     fn failed_command_is_not_recorded() {
         let mut manager = CommandManager::new(Box::new(EmptyEventEmitter));
-        manager.execute(Box::new(FailingCommand));
+        let result = manager.execute(Box::new(FailingCommand));
+        assert_eq!(result, Err(CommandError::ModelError(ModelError::ObjectNotFound)));
         assert!(!manager.undoable());
         assert_eq!(manager.project.version, 0);
     }
@@ -203,9 +204,10 @@ mod tests {
     fn command_error_is_propagated_from_history() {
         let mut manager = CommandManager::new(Box::new(EmptyEventEmitter));
         // Remove a station that does not exist: redo fails, so it is not recorded.
-        manager.execute(Box::new(RemoveStationCommand::new(StationId::new(
+        let err = manager.execute(Box::new(RemoveStationCommand::new(StationId::new(
             WeaverailId::new(99),
         ))));
+        assert!(err.is_err());
         assert!(!manager.undoable());
     }
 
@@ -222,7 +224,7 @@ mod tests {
         }
         let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let mut manager = CommandManager::new(Box::new(ArcEmitter(events.clone())));
-        manager.execute(Box::new(AddStationCommand::new(station(1))));
+        manager.execute(Box::new(AddStationCommand::new(station(1)))).unwrap();
         assert_eq!(*events.lock().unwrap(), vec![EmitEventType::StationAdded]);
         let _ = emitter;
     }

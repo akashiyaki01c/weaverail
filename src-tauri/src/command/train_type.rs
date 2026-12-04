@@ -7,7 +7,7 @@ use weaverail_operation::{
     app::AppState,
     command::{
         CommandError,
-        train_type::{AddTrainTypeCommand, RemoveTrainTypeCommand},
+        train_type::{AddTrainTypeCommand, RemoveTrainTypeCommand, RenameTrainTypeCommand},
     },
 };
 
@@ -34,7 +34,7 @@ pub async fn add_train_type(
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
 
     let command_manager = &mut state.command_manager;
-    command_manager.execute(Box::new(command));
+    command_manager.execute(Box::new(command))?;
 
     Ok(())
 }
@@ -50,7 +50,23 @@ pub async fn remove_train_type(
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
 
     let command_manager = &mut state.command_manager;
-    command_manager.execute(Box::new(command));
+    command_manager.execute(Box::new(command))?;
 
+    Ok(())
+}
+
+
+/// 列車種別名を変更する。
+#[tauri::command]
+#[specta::specta]
+pub async fn rename_train_type(
+    state: tauri::State<'_, Mutex<AppState>>,
+    train_type_id: TrainTypeId,
+    name: String,
+) -> Result<(), CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state
+        .command_manager
+        .execute(Box::new(RenameTrainTypeCommand::new(train_type_id, &name)))?;
     Ok(())
 }

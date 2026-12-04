@@ -494,7 +494,7 @@ pub async fn run_script(
         Ok((new_root, changed_objects, output)) => {
             state
                 .command_manager
-                .execute(Box::new(ScriptCommand::new(old_root, new_root)));
+                .execute(Box::new(ScriptCommand::new(old_root, new_root)))?;
             Ok(ScriptExecutionResult {
                 success: true,
                 output,

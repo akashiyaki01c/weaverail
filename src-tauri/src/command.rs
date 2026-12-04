@@ -23,6 +23,7 @@ pub mod line;
 pub mod script;
 pub mod station;
 pub mod template_train;
+pub mod timetable;
 pub mod train_type;
 pub mod weave;
 

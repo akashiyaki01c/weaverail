@@ -3,6 +3,7 @@ import { WeaverailApi } from "../api";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useSelection } from "../app/src/SelectionContext";
 import { useCallback, useEffect, useState } from "react";
+import { useProjectEvents } from "../app/src/useProjectEvents";
 import { Station, Track } from "@weaverail/types";
 import { Button, Group, Stack, Table, TextInput } from "@mantine/core";
 
@@ -21,6 +22,7 @@ function StationViewer() {
   useEffect(() => {
     void reload();
   }, [reload]);
+  useProjectEvents(() => { void reload(); });
 
   const addStation = async () => {
     const name = newStationName.trim();
@@ -156,6 +158,7 @@ function TrackInspector() {
       setTracks({});
     }
   }, [stationId, reloadTracks]);
+  useProjectEvents(() => { if (stationId) void reloadTracks(stationId); });
 
   const addTrack = async () => {
     if (!stationId) return;

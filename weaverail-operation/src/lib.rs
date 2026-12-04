@@ -54,9 +54,11 @@ mod tests {
             crate::command::CommandManager::new(Box::new(crate::command::EmptyEventEmitter));
         let station = Station::new(StationId::new(WeaverailId::new(1)), "梅田");
 
-        manager.execute(Box::new(crate::command::station::AddStationCommand::new(
-            station.clone(),
-        )));
+        manager
+            .execute(Box::new(crate::command::station::AddStationCommand::new(
+                station.clone(),
+            )))
+            .unwrap();
         assert_eq!(manager.project.railway.stations.len(), 1);
 
         let result = manager.undo();
