@@ -52,9 +52,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
-      - name: Build web assets
-        run: pnpm run build
-
       - name: Build & Release
         uses: tauri-apps/tauri-action@v0
         env:
