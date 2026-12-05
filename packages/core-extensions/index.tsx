@@ -78,13 +78,13 @@ function ProjectToolbar() {
     return raw;
   };
 
-  const run = async (fn: () => Promise<unknown>, successMessage?: string) => {
+  const run = async (fn: () => Promise<string | null | void>) => {
     try {
       setError(null);
       setNotice(null);
-      await fn();
+      const message = await fn();
       await reload();
-      if (successMessage) setNotice(successMessage);
+      if (message) setNotice(message);
     } catch (e) {
       setError(formatError(e));
     }
@@ -95,7 +95,7 @@ function ProjectToolbar() {
     return window.confirm("未保存の変更があります。破棄して続行しますか？");
   };
 
-  const runWithDirtyConfirm = async (fn: () => Promise<unknown>) => {
+  const runWithDirtyConfirm = async (fn: () => Promise<string | null | void>) => {
     if (!(await confirmDiscardIfDirty())) return;
     await run(fn);
   };
@@ -106,12 +106,32 @@ function ProjectToolbar() {
   return (
     <div style={{ padding: 8 }}>
       <Group gap="xs" mb="xs">
-        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => { await manager.api.ops.newProject(); })}>新規</Button>
-        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => { await manager.api.ops.openProject(); })}>開く</Button>
-        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => { await manager.api.ops.openProjectFolder(); })}>フォルダを開く</Button>
-        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => { await manager.api.ops.openSampleProject(); })}>サンプル</Button>
-        <Button size="xs" variant="light" onClick={() => void run(async () => { await manager.api.ops.saveProject(); }, "保存しました。")}>保存</Button>
-        <Button size="xs" variant="light" onClick={() => void run(async () => { await manager.api.ops.saveProjectAs(); }, "保存しました。")}>別名で保存</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => { await manager.api.ops.newProject(); return "新規プロジェクトを作成しました。"; })}>新規</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => {
+          const result = await manager.api.ops.openProject();
+          return result ? "プロジェクトを読み込みました。" : null;
+        })}>開く</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => {
+          const result = await manager.api.ops.openProjectFolder();
+          return result ? "プロジェクトを読み込みました。" : null;
+        })}>フォルダを開く</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => { await manager.api.ops.openSampleProject(); return "サンプルプロジェクトを読み込みました。"; })}>サンプル</Button>
+        <Button size="xs" variant="light" onClick={() => void run(async () => {
+          if (!info?.path) {
+            const result = await manager.api.ops.saveProjectAs();
+            return result ? "保存しました。" : null;
+          }
+          await manager.api.ops.saveProject();
+          return "保存しました。";
+        })}>保存</Button>
+        <Button size="xs" variant="light" onClick={() => void run(async () => {
+          const result = await manager.api.ops.saveProjectAs();
+          return result ? "保存しました。" : null;
+        })}>別名で保存</Button>
+      </Group>
+      <Group gap="xs" mb="xs">
+        <Button size="xs" variant="subtle" onClick={() => void run(async () => { await manager.api.ops.undo(); })}>元に戻す</Button>
+        <Button size="xs" variant="subtle" onClick={() => void run(async () => { await manager.api.ops.redo(); })}>やり直し</Button>
       </Group>
       <Text size="xs" c="dimmed">{name}{dirty}</Text>
       {info?.path && <Text size="xs" c="dimmed" style={{ wordBreak: "break-all" }}>{info.path}</Text>}
