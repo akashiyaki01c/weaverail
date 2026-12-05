@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { TimetableId, Train, TrainId } from "@weaverail/types";
+import { Time, TimetableId, Train, TrainId } from "@weaverail/types";
 
 export class TrainApi {
   public async newTrainId(): Promise<TrainId> {
@@ -13,5 +13,8 @@ export class TrainApi {
   }
   public async renameTrain(trainId: TrainId, name: string): Promise<void> {
     return await invoke("rename_train", { trainId, name });
+  }
+  public async changeDepartureTime(trainId: TrainId, newDepartureTime: Time): Promise<void> {
+    return await invoke("change_train_departure_time", { trainId, newDepartureTime });
   }
 }

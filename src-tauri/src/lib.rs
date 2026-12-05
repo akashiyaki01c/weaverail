@@ -78,6 +78,7 @@ pub fn run() {
             crate::command::train::add_train,
             crate::command::train::remove_train,
             crate::command::train::rename_train,
+            crate::command::train::change_train_departure_time,
             crate::command::template_train::new_template_train_id,
             crate::command::template_train::add_template_train,
             crate::command::template_train::remove_template_train,

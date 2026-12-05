@@ -5,8 +5,26 @@ import { WeaverailApi } from "@weaverail/api";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useSelection } from "../app/src/SelectionContext";
 import { useProjectEvents } from "../app/src/useProjectEvents";
-import type { Timetable, Train } from "@weaverail/types";
+import type { Time, Timetable, Train } from "@weaverail/types";
 import { EmptyMessage } from "./EmptyMessage";
+
+function formatTime(seconds: number): string {
+  const s = ((seconds % 86400) + 86400) % 86400;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+}
+
+function parseTime(value: string): Time | null {
+  const m = value.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  const sec = Number(m[3] ?? "0");
+  if (h > 47 || min > 59 || sec > 59) return null;
+  return h * 3600 + min * 60 + sec;
+}
 
 export function TrainViewer() {
   const { manager } = useExtensionManager();
@@ -17,6 +35,8 @@ export function TrainViewer() {
   const [timetableId, setTimetableId] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
+  const [editingDepartureId, setEditingDepartureId] = useState<string | null>(null);
+  const [editingDepartureTime, setEditingDepartureTime] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -68,6 +88,20 @@ export function TrainViewer() {
     } catch (e) { setError(String(e)); }
   };
 
+  const changeDepartureTime = async (id: string) => {
+    const parsed = parseTime(editingDepartureTime);
+    if (parsed === null) {
+      setError("始発時刻は HH:MM または HH:MM:SS 形式で入力してください。");
+      return;
+    }
+    try {
+      setError(null);
+      await manager.api.ops.train.changeDepartureTime(id, parsed);
+      setEditingDepartureId(null);
+      await reload();
+    } catch (e) { setError(String(e)); }
+  };
+
   const remove = async (id: string) => {
     try { setError(null); await manager.api.ops.train.removeTrain(id); clearSelection(); await reload(); }
     catch (e) { setError(String(e)); }
@@ -88,6 +122,7 @@ export function TrainViewer() {
         <Table.Thead>
           <Table.Tr>
             <Table.Th>列車名</Table.Th>
+            <Table.Th>始発時刻</Table.Th>
             <Table.Th>時刻表</Table.Th>
             <Table.Th>ID</Table.Th>
             <Table.Th>操作</Table.Th>
@@ -106,6 +141,34 @@ export function TrainViewer() {
                 ) : (
                   <Button variant="subtle" size="compact-xs" onClick={() => { setEditingId(train.id); setEditingName(train.name); selectTrain(train.id, train.name); }}>
                     {train.name || "(無名)"}
+                  </Button>
+                )}
+              </Table.Td>
+              <Table.Td>
+                {editingDepartureId === train.id ? (
+                  <Group gap="xs">
+                    <TextInput
+                      value={editingDepartureTime}
+                      onChange={(e) => setEditingDepartureTime(e.currentTarget.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") void changeDepartureTime(train.id); }}
+                      size="xs"
+                      placeholder="HH:MM:SS"
+                      w={110}
+                    />
+                    <Button size="xs" onClick={() => void changeDepartureTime(train.id)}>保存</Button>
+                    <Button size="xs" variant="subtle" onClick={() => setEditingDepartureId(null)}>取消</Button>
+                  </Group>
+                ) : (
+                  <Button
+                    variant="subtle"
+                    size="compact-xs"
+                    onClick={() => {
+                      setEditingDepartureId(train.id);
+                      setEditingDepartureTime(formatTime(train.start_departure_time));
+                      selectTrain(train.id, train.name);
+                    }}
+                  >
+                    {formatTime(train.start_departure_time)}
                   </Button>
                 )}
               </Table.Td>

@@ -2,12 +2,12 @@
 
 use std::sync::Mutex;
 
-use weaverail_model::model::{timetable::TimetableId, train::{Train, TrainId}};
+use weaverail_model::model::{time::Time, timetable::TimetableId, train::{Train, TrainId}};
 use weaverail_operation::{
     app::AppState,
     command::{
         CommandError,
-        train::{AddTrainCommand, RemoveTrainCommand, RenameTrainCommand},
+        train::{AddTrainCommand, ChangeDepartureTimeCommand, RemoveTrainCommand, RenameTrainCommand},
     },
 };
 
@@ -58,5 +58,19 @@ pub async fn rename_train(
     state
         .command_manager
         .execute(Box::new(RenameTrainCommand::new(train_id, &name)))?;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn change_train_departure_time(
+    state: tauri::State<'_, Mutex<AppState>>,
+    train_id: TrainId,
+    new_departure_time: Time,
+) -> Result<(), CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state.command_manager.execute(Box::new(
+        ChangeDepartureTimeCommand::new(train_id, new_departure_time),
+    ))?;
     Ok(())
 }
