@@ -89,8 +89,7 @@ pub fn run() {
             crate::command::template_train::pop_front_template_train_segment,
             crate::command::template_train::pop_back_template_train_segment,
             crate::command::template_train::update_template_train_section,
-            crate::command::weave::weave,
-            crate::command::weave::debug_insert_train
+            crate::command::weave::weave
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

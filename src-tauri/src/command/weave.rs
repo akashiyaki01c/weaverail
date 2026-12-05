@@ -2,24 +2,11 @@
 
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Emitter};
 use weaverail_model::{
-    event::EmitEventType,
-    model::{
-        time::Time,
-        timetable::TimetableId,
-        train::{TemplateSegment, Train, TrainId},
-    },
+    model::timetable::TimetableId,
     result_weft::ResultWeftTrain,
 };
-use weaverail_operation::{
-    app::AppState,
-    command::{
-        CommandError, SetTrainOrderCommand,
-        train::{AddTrainCommand},
-    },
-};
-use weft_rail::shuutle::plan_train_order;
+use weaverail_operation::{app::AppState, command::CommandError};
 
 /// Weft計算キャッシュを無効化する。
 pub fn invalidate_weft_cache(
@@ -42,63 +29,4 @@ pub async fn weave(
         &state.command_manager.project,
         timetable_id,
     )?)
-}
-
-/// テスト用に train を追加し、順序を設定する。
-#[tauri::command]
-#[specta::specta]
-pub async fn debug_insert_train(
-    starting_departure_time: Time,
-    timetable_id: TimetableId,
-    state: tauri::State<'_, Mutex<AppState>>,
-    handle: AppHandle,
-) -> Result<(), CommandError> {
-    let start = std::time::Instant::now();
-
-    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-
-    let (template_train_id, start_station_id, end_station_id) = {
-        let project = &state.command_manager.project;
-        (
-            project
-                .railway
-                .find_template_train_by_name("神姫線下り-普通-基本Ｐ-湊川→姫路")
-                .ok_or(CommandError::TargetObjectNotFound)?
-                .id,
-            project
-                .railway
-                .find_station_by_name("湊川")
-                .ok_or(CommandError::TargetObjectNotFound)?
-                .id,
-            project
-                .railway
-                .find_station_by_name("姫路")
-                .ok_or(CommandError::TargetObjectNotFound)?
-                .id,
-        )
-    };
-
-    let train_id = TrainId(state.command_manager.project.id_issuer.next());
-    let mut add_train = Train::new(train_id, timetable_id);
-    add_train.template_segments = vec![TemplateSegment {
-        template_train_id,
-        start_station_id,
-        end_station_id,
-    }];
-    add_train.start_departure_time = starting_departure_time;
-
-    state
-        .command_manager
-        .execute(Box::new(AddTrainCommand::new(timetable_id, add_train)))?;
-
-    let plan = plan_train_order(&state.command_manager.project, timetable_id, train_id)?;
-    let command = SetTrainOrderCommand::new(&state.command_manager.project, plan);
-    state.command_manager.execute(Box::new(command))?;
-
-    let _ = handle.emit(EmitEventType::TrainOrderChanged.into(), ());
-
-    let duration = start.elapsed();
-    println!("insert-train {:?}us", duration.as_micros());
-
-    Ok(())
 }
