@@ -6,6 +6,19 @@ import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useProjectEvents } from "../app/src/useProjectEvents";
 import type { ProjectFileInfo, ValidationReportDto } from "@weaverail/api";
 
+type ValidationFailurePayload = {
+  kind: "project_validation_failed";
+  error_count: number;
+  warning_count: number;
+  diagnostics: Array<{
+    level: string;
+    rule_id: string;
+    rule_description: string;
+    message: string;
+    path: string | null;
+  }>;
+};
+
 export * from "./StationViewer";
 export * from "./LineViewer";
 export * from "./LineSegmentInspector";
@@ -20,6 +33,7 @@ function ProjectToolbar() {
   const { manager } = useExtensionManager();
   const [info, setInfo] = useState<ProjectFileInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [validation, setValidation] = useState<ValidationReportDto | null>(null);
 
   const reload = async () => {
@@ -31,24 +45,46 @@ function ProjectToolbar() {
   };
 
   useEffect(() => { void reload(); }, []);
-  useProjectEvents(() => { void reload(); });
+  useProjectEvents(() => {
+    setValidation(null);
+    void reload();
+  });
 
   const formatError = (e: unknown) => {
-    if (typeof e === "string") return e;
-    if (e && typeof e === "object") {
-      const any = e as Record<string, unknown>;
-      if (typeof any.Message === "string") return any.Message;
-      if (typeof any.message === "string") return any.message;
-      return JSON.stringify(e);
+    const raw = (() => {
+      if (typeof e === "string") return e;
+      if (e && typeof e === "object") {
+        const any = e as Record<string, unknown>;
+        if (typeof any.Message === "string") return any.Message;
+        if (typeof any.message === "string") return any.message;
+        return JSON.stringify(e);
+      }
+      return String(e);
+    })();
+
+    try {
+      const parsed = JSON.parse(raw) as Partial<ValidationFailurePayload>;
+      if (parsed.kind === "project_validation_failed" && Array.isArray(parsed.diagnostics)) {
+        const lines = parsed.diagnostics.slice(0, 20).map((d) => {
+          const where = d.path ? ` (${d.path})` : "";
+          const msg = d.message ? `: ${d.message}` : "";
+          return `[${d.level}] ${d.rule_id}${msg}${where}`;
+        });
+        return `読み込み時検証に失敗しました（エラー ${parsed.error_count ?? 0} 件 / 警告 ${parsed.warning_count ?? 0} 件）\n${lines.join("\n")}`;
+      }
+    } catch {
+      // not JSON
     }
-    return String(e);
+    return raw;
   };
 
-  const run = async (fn: () => Promise<unknown>) => {
+  const run = async (fn: () => Promise<unknown>, successMessage?: string) => {
     try {
       setError(null);
+      setNotice(null);
       await fn();
       await reload();
+      if (successMessage) setNotice(successMessage);
     } catch (e) {
       setError(formatError(e));
     }
@@ -70,16 +106,18 @@ function ProjectToolbar() {
   return (
     <div style={{ padding: 8 }}>
       <Group gap="xs" mb="xs">
-        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(() => manager.api.ops.newProject())}>新規</Button>
-        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(() => manager.api.ops.openProject())}>開く</Button>
-        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(() => manager.api.ops.openProjectFolder())}>フォルダを開く</Button>
-        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(() => manager.api.ops.openSampleProject())}>サンプル</Button>
-        <Button size="xs" variant="light" onClick={() => void run(() => manager.api.ops.saveProject())}>保存</Button>
-        <Button size="xs" variant="light" onClick={() => void run(() => manager.api.ops.saveProjectAs())}>別名で保存</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => { await manager.api.ops.newProject(); })}>新規</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => { await manager.api.ops.openProject(); })}>開く</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => { await manager.api.ops.openProjectFolder(); })}>フォルダを開く</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(async () => { await manager.api.ops.openSampleProject(); })}>サンプル</Button>
+        <Button size="xs" variant="light" onClick={() => void run(async () => { await manager.api.ops.saveProject(); }, "保存しました。")}>保存</Button>
+        <Button size="xs" variant="light" onClick={() => void run(async () => { await manager.api.ops.saveProjectAs(); }, "保存しました。")}>別名で保存</Button>
       </Group>
       <Text size="xs" c="dimmed">{name}{dirty}</Text>
+      {info?.path && <Text size="xs" c="dimmed" style={{ wordBreak: "break-all" }}>{info.path}</Text>}
+      {notice && <Text size="xs" c="green">{notice}</Text>}
       <Group gap="xs" mb="xs">
-        <Button size="xs" variant="subtle" onClick={() => void run(async () => setValidation(await manager.api.ops.validateProject()))}>検証</Button>
+        <Button size="xs" variant="subtle" onClick={() => void run(async () => { setValidation(await manager.api.ops.validateProject()); })}>検証</Button>
         {validation && <Text size="xs" c={validation.ok ? "green" : "red"}>{(() => {
           const errors = validation.diagnostics.filter(d => d.level === "Error").length;
           const warnings = validation.diagnostics.filter(d => d.level === "Warning").length;

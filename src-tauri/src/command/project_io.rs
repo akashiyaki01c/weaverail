@@ -26,21 +26,47 @@ fn info(state: &AppState) -> ProjectFileInfo {
     }
 }
 
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+struct ValidationFailurePayload {
+    kind: String,
+    error_count: usize,
+    warning_count: usize,
+    diagnostics: Vec<ValidationFailureDiagnostic>,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+struct ValidationFailureDiagnostic {
+    level: String,
+    rule_id: String,
+    rule_description: String,
+    message: String,
+    path: Option<String>,
+}
+
 fn format_validation_report(report: &weaverail_operation::validation::ValidationReport) -> String {
-    let mut lines = Vec::new();
-    for d in report.errors().take(20) {
-        lines.push(format!("[Error] {}{}{}", d.rule_id, if d.message.is_empty() { "" } else { ": " }, d.message));
-        if let Some(path) = &d.path {
-            lines.push(format!("  at {path}"));
-        }
-    }
-    let error_count = report.errors().count();
-    let warning_count = report.warnings().count();
-    if lines.is_empty() {
-        format!("Validation failed (errors={error_count}, warnings={warning_count})")
-    } else {
-        format!("Validation failed (errors={error_count}, warnings={warning_count})\n{}", lines.join("\n"))
-    }
+    let payload = ValidationFailurePayload {
+        kind: "project_validation_failed".to_string(),
+        error_count: report.errors().count(),
+        warning_count: report.warnings().count(),
+        diagnostics: report
+            .diagnostics
+            .iter()
+            .take(100)
+            .map(|d| ValidationFailureDiagnostic {
+                level: format!("{:?}", d.level),
+                rule_id: d.rule_id.to_string(),
+                rule_description: d.rule_description.to_string(),
+                message: d.message.clone(),
+                path: d.path.clone(),
+            })
+            .collect(),
+    };
+    serde_json::to_string(&payload).unwrap_or_else(|_| {
+        format!(
+            "Validation failed (errors={}, warnings={})",
+            payload.error_count, payload.warning_count
+        )
+    })
 }
 
 fn read_project(path: &PathBuf) -> Result<WeaverailProject, CommandError> {
