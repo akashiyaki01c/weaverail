@@ -51,8 +51,6 @@ function DiagramViewer({ viewSettings }: ViewerProps) {
       const element = warp[key];
       max = Math.max(max, element.lower_y);
     }
-    console.log(max);
-
     return max;
   }, [warp]);
 
@@ -213,19 +211,11 @@ function DiagramViewer({ viewSettings }: ViewerProps) {
 
     waiting.current = true;
 
-    const toTimeString = (num: number) => {
-      const hour = Math.floor(num / 60 / 60);
-      const minute = Math.floor(num / 60) % 60;
-      const second = num % 60;
-      return `${hour.toString().padStart(2, "0")}:${minute.toString().padStart(2, "0")}:${second.toString().padStart(2, "0")}`;
-    };
-
     const outerRect = outerRef.current?.getBoundingClientRect();
     const svgRect = svgRef.current?.getBoundingClientRect();
     const startCoords = (outerRect?.x || 0) - (svgRect?.x || 0);
     const startTime = startCoords / viewSettings.scale_x;
     const endTime = startTime + (outerRect?.width || 0) / viewSettings.scale_x;
-    console.log([toTimeString(startTime), toTimeString(endTime)]);
     const next: [number, number] = [Math.floor(startTime), Math.ceil(endTime)];
     // Avoid feedback loop: only refetch when the visible range changes materially.
     setTimeRange((prev) => (Math.abs(prev[0]-next[0]) < 60 && Math.abs(prev[1]-next[1]) < 60 ? prev : next));
@@ -355,26 +345,8 @@ function DiagramViewer({ viewSettings }: ViewerProps) {
                       fill="none"
                       key={`${t.train_id}/}`}
                       d={t.path_string}
-                      onClick={(e) => {
+                      onClick={() => {
                         setSelectedTrainId(t.train_id);
-
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const rawY = e.clientY - rect.top;
-
-                        let segment = "";
-                        for (const key in warp) {
-                          if (!Object.hasOwn(warp, key)) continue;
-
-                          const element = warp[key as any];
-                          if (
-                            element.upper_y * viewSettings.scale_y <= rawY &&
-                            rawY <= element.lower_y * viewSettings.scale_y
-                          ) {
-                            segment = key;
-                            break;
-                          }
-                        }
-                        console.log(segment);
                       }}
                     ></path>
                   </>
