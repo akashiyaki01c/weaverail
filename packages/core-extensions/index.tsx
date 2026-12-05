@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Group, Text } from "@mantine/core";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useProjectEvents } from "../app/src/useProjectEvents";
+import { useSelection } from "../app/src/SelectionContext";
 import type { ProjectFileInfo, ValidationReportDto } from "@weaverail/api";
 
 type ValidationFailurePayload = {
@@ -31,14 +32,24 @@ export * from "./ScriptConsoleExtension";
 
 function ProjectToolbar() {
   const { manager } = useExtensionManager();
+  const { clearSelection } = useSelection();
   const [info, setInfo] = useState<ProjectFileInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [validation, setValidation] = useState<ValidationReportDto | null>(null);
+  const [undoable, setUndoable] = useState(false);
+  const [redoable, setRedoable] = useState(false);
 
   const reload = async () => {
     try {
-      setInfo(await manager.api.ops.getProjectFileInfo());
+      const [nextInfo, canUndo, canRedo] = await Promise.all([
+        manager.api.ops.getProjectFileInfo(),
+        manager.api.ops.undoable(),
+        manager.api.ops.redoable(),
+      ]);
+      setInfo(nextInfo);
+      setUndoable(canUndo);
+      setRedoable(canRedo);
     } catch (e) {
       setError(String(e));
     }
@@ -78,11 +89,12 @@ function ProjectToolbar() {
     return raw;
   };
 
-  const run = async (fn: () => Promise<string | null | void>) => {
+  const run = async (fn: () => Promise<string | null>) => {
     try {
       setError(null);
       setNotice(null);
       const message = await fn();
+      if (message === null) return;
       await reload();
       if (message) setNotice(message);
     } catch (e) {
@@ -95,9 +107,14 @@ function ProjectToolbar() {
     return window.confirm("未保存の変更があります。破棄して続行しますか？");
   };
 
-  const runWithDirtyConfirm = async (fn: () => Promise<string | null | void>) => {
+  const runWithDirtyConfirm = async (fn: () => Promise<string | null>) => {
     if (!(await confirmDiscardIfDirty())) return;
-    await run(fn);
+    await run(async () => {
+      const message = await fn();
+      if (message === null) return null;
+      clearSelection();
+      return message;
+    });
   };
 
   const name = info?.path ? info.path.split("/").pop() : "未保存プロジェクト";
@@ -130,14 +147,14 @@ function ProjectToolbar() {
         })}>別名で保存</Button>
       </Group>
       <Group gap="xs" mb="xs">
-        <Button size="xs" variant="subtle" onClick={() => void run(async () => { await manager.api.ops.undo(); })}>元に戻す</Button>
-        <Button size="xs" variant="subtle" onClick={() => void run(async () => { await manager.api.ops.redo(); })}>やり直し</Button>
+        <Button size="xs" variant="subtle" disabled={!undoable} onClick={() => void run(async () => { await manager.api.ops.undo(); return "元に戻しました。"; })}>元に戻す</Button>
+        <Button size="xs" variant="subtle" disabled={!redoable} onClick={() => void run(async () => { await manager.api.ops.redo(); return "やり直しました。"; })}>やり直し</Button>
       </Group>
       <Text size="xs" c="dimmed">{name}{dirty}</Text>
       {info?.path && <Text size="xs" c="dimmed" style={{ wordBreak: "break-all" }}>{info.path}</Text>}
       {notice && <Text size="xs" c="green">{notice}</Text>}
       <Group gap="xs" mb="xs">
-        <Button size="xs" variant="subtle" onClick={() => void run(async () => { setValidation(await manager.api.ops.validateProject()); })}>検証</Button>
+        <Button size="xs" variant="subtle" onClick={() => void run(async () => { setValidation(await manager.api.ops.validateProject()); return ""; })}>検証</Button>
         {validation && <Text size="xs" c={validation.ok ? "green" : "red"}>{(() => {
           const errors = validation.diagnostics.filter(d => d.level === "Error").length;
           const warnings = validation.diagnostics.filter(d => d.level === "Warning").length;
