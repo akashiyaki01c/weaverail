@@ -145,11 +145,12 @@ export function LineViewer() {
         const lastRef = refs[refs.length - 1];
         const lastSeg = segments[lastRef.segment_id];
         const lastStationId = lastSeg ? (lastRef.is_reversed ? lastSeg.start_station : lastSeg.end_station) : null;
-        if (lastStationId === endStationId) isReversed = true;
-        else if (lastStationId === startStationId) isReversed = false;
-        else {
-          // fallback: try to connect by start/end
+        if (lastStationId === startStationId) {
           isReversed = false;
+        } else if (lastStationId === endStationId) {
+          isReversed = true;
+        } else {
+          throw new Error("新しい駅間が路線末尾に接続しません。先頭/末尾に接続する駅を選んでください。");
         }
       }
       await manager.api.ops.line.pushBackLineSegment(selectedLineId, segmentId, isReversed);
