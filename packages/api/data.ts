@@ -25,7 +25,6 @@ export interface WeaverailDataApi {
 		name: string;
 	}[]>;
 	weave(timetableId: TimetableId): Promise<ResultWeftTrain[]>;
-	debugInsertTrain(timetableId: TimetableId, departureTime: Time): Promise<void>;
 	runScript(source: string): Promise<ScriptExecutionResult>;
 	resetScriptSession(): Promise<void>;
 }
@@ -107,10 +106,6 @@ export class WeaverailDataApiObject implements WeaverailDataApi {
 		name: string;
 	}[]> {
 		return await invoke("get_warp_stations", { viewSettingsId });
-	}
-
-	async debugInsertTrain(timetableId: TimetableId, startingDepartureTime: Time): Promise<void> {
-		return await invoke("debug_insert_train", { timetableId, startingDepartureTime });
 	}
 
 	async runScript(source: string): Promise<ScriptExecutionResult> {
