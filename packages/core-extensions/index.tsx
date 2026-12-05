@@ -5,7 +5,6 @@ import { Button, Group, Text } from "@mantine/core";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useProjectEvents } from "../app/src/useProjectEvents";
 import type { ProjectFileInfo, ValidationReportDto } from "@weaverail/api";
-import { TestViwer } from "./TestViewer";
 
 export * from "./StationViewer";
 export * from "./LineViewer";
@@ -55,15 +54,26 @@ function ProjectToolbar() {
     }
   };
 
+  const confirmDiscardIfDirty = async () => {
+    if (!info?.dirty) return true;
+    return window.confirm("未保存の変更があります。破棄して続行しますか？");
+  };
+
+  const runWithDirtyConfirm = async (fn: () => Promise<unknown>) => {
+    if (!(await confirmDiscardIfDirty())) return;
+    await run(fn);
+  };
+
   const name = info?.path ? info.path.split("/").pop() : "未保存プロジェクト";
   const dirty = info?.dirty ? " *" : "";
 
   return (
     <div style={{ padding: 8 }}>
       <Group gap="xs" mb="xs">
-        <Button size="xs" variant="light" onClick={() => void run(() => manager.api.ops.newProject())}>新規</Button>
-        <Button size="xs" variant="light" onClick={() => void run(() => manager.api.ops.openProject())}>開く</Button>
-        <Button size="xs" variant="light" onClick={() => void run(() => manager.api.ops.openProjectFolder())}>フォルダを開く</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(() => manager.api.ops.newProject())}>新規</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(() => manager.api.ops.openProject())}>開く</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(() => manager.api.ops.openProjectFolder())}>フォルダを開く</Button>
+        <Button size="xs" variant="light" onClick={() => void runWithDirtyConfirm(() => manager.api.ops.openSampleProject())}>サンプル</Button>
         <Button size="xs" variant="light" onClick={() => void run(() => manager.api.ops.saveProject())}>保存</Button>
         <Button size="xs" variant="light" onClick={() => void run(() => manager.api.ops.saveProjectAs())}>別名で保存</Button>
       </Group>
@@ -107,7 +117,7 @@ export class CoreExtensions implements WeaverailExtension {
       label: "プロジェクト",
       slot: "sidebar",
       render: function (): React.ReactNode {
-        return <><ProjectToolbar /><TestViwer /></>
+        return <ProjectToolbar />
       }
     })
     api.ui.registerPanel({

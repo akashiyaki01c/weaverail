@@ -56,7 +56,10 @@ pub async fn undo(state: tauri::State<'_, Mutex<AppState>>) -> Result<(), Comman
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
         .undo();
-    result.unwrap_or(Ok(()))
+    match result {
+        Some(result) => result,
+        None => Ok(()),
+    }
 }
 
 /// Undo 可能かを返す。
@@ -77,7 +80,10 @@ pub async fn redo(state: tauri::State<'_, Mutex<AppState>>) -> Result<(), Comman
         .map_err(|_| CommandError::MutexLockError)?
         .command_manager
         .redo();
-    result.unwrap_or(Ok(()))
+    match result {
+        Some(result) => result,
+        None => Ok(()),
+    }
 }
 
 /// Redo 可能かを返す。

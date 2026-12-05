@@ -100,6 +100,21 @@ pub async fn new_project(
 ) -> Result<ProjectFileInfo, CommandError> {
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
     state.command_manager.load_project(WeaverailProject::default(), None);
+    state.command_manager.emitter.emit(EmitEventType::ScriptExecuted, "");
+    invalidate_weft_cache(result_svg.inner())?;
+    Ok(info(&state))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn open_sample_project(
+    state: tauri::State<'_, Mutex<AppState>>,
+    result_svg: tauri::State<'_, Mutex<Option<weaverail_model::result_weft::WeftTempStore>>>,
+) -> Result<ProjectFileInfo, CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    let project = weaverail_testdata::project::get_test_data_shortly();
+    state.command_manager.load_project(project, None);
+    state.command_manager.emitter.emit(EmitEventType::ScriptExecuted, "");
     invalidate_weft_cache(result_svg.inner())?;
     Ok(info(&state))
 }
@@ -121,6 +136,7 @@ pub async fn open_project_dialog(
     let project = read_project(&path)?;
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
     state.command_manager.load_project(project, Some(path));
+    state.command_manager.emitter.emit(EmitEventType::ScriptExecuted, "");
     invalidate_weft_cache(result_svg.inner())?;
     Ok(Some(info(&state)))
 }

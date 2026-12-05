@@ -41,6 +41,7 @@ export interface WeaverailOpsApi {
   readonly train: TrainApi;
   getProjectFileInfo(): Promise<ProjectFileInfo>;
   newProject(): Promise<ProjectFileInfo>;
+  openSampleProject(): Promise<ProjectFileInfo>;
   openProject(): Promise<ProjectFileInfo | null>;
   openProjectFolder(): Promise<ProjectFileInfo | null>;
   openProjectPath(path: string): Promise<ProjectFileInfo>;
@@ -79,6 +80,9 @@ export class WeaverailOpsApiObject implements WeaverailOpsApi {
   }
   public async newProject(): Promise<ProjectFileInfo> {
     return await invoke("new_project");
+  }
+  public async openSampleProject(): Promise<ProjectFileInfo> {
+    return await invoke("open_sample_project");
   }
   public async openProject(): Promise<ProjectFileInfo | null> {
     return await invoke("open_project_dialog");

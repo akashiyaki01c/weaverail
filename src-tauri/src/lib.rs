@@ -16,9 +16,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let handle = app.handle();
-            let mut app_state = AppState::new(Box::new(TauriEmitter::new(handle.clone())));
-            app_state.command_manager.project =
-                weaverail_testdata::project::get_test_data_shortly();
+            let app_state = AppState::new(Box::new(TauriEmitter::new(handle.clone())));
 
             app.manage(Mutex::new(app_state));
             app.manage::<Mutex<Option<WeftTempStore>>>(Mutex::new(None));
@@ -32,6 +30,7 @@ pub fn run() {
             crate::command::data::get_project,
             crate::command::project_io::get_project_file_info,
             crate::command::project_io::new_project,
+            crate::command::project_io::open_sample_project,
             crate::command::project_io::open_project_dialog,
             crate::command::project_io::open_project_path,
             crate::command::project_io::open_project_folder_dialog,
