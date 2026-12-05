@@ -1,5 +1,6 @@
 import "flexlayout-react/style/light.css";
 import { useEffect, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   IJsonTabNode,
   Layout,
@@ -28,6 +29,27 @@ const FlexLayout = Layout as any;
 function App() {
   const [model, setModel] = useState<Model>(InitLayout);
   const { manager } = useExtensionManager();
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void getCurrentWindow()
+      .onCloseRequested(async (event) => {
+        try {
+          const info = await manager.api.ops.getProjectFileInfo();
+          if (!info.dirty) return;
+          const ok = window.confirm("未保存の変更があります。保存せずに閉じますか？");
+          if (!ok) event.preventDefault();
+        } catch {
+          // If state cannot be checked, do not block closing.
+        }
+      })
+      .then((fn) => {
+        unlisten = fn;
+      });
+    return () => {
+      unlisten?.();
+    };
+  }, [manager]);
 
   useEffect(() => {
     const unbindPanelRegistered = manager.on("panel-registered", (payload) => {
