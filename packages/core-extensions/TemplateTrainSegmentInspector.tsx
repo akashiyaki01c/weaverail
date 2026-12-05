@@ -90,8 +90,8 @@ export function TemplateTrainSegmentInspector() {
     if (destinationTracks.length === 0) return;
 
     const [segmentId, stationId] = await Promise.all([
-      manager.api.data.newTemplateTrainSegmentId(),
-      manager.api.data.newTemplateTrainStationId(),
+      manager.api.ops.templateTrain.newTemplateTrainSegmentId(),
+      manager.api.ops.templateTrain.newTemplateTrainStationId(),
     ]);
     const templateSegment: TemplateTrainSegment = {
       id: segmentId,
@@ -107,7 +107,7 @@ export function TemplateTrainSegmentInspector() {
       stop_time: "Pass",
       properties: {},
     };
-    await manager.api.data.addTemplateTrainSegment(
+    await manager.api.ops.templateTrain.addTemplateTrainSegment(
       train.id,
       templateSegment,
       templateStation,
@@ -116,12 +116,12 @@ export function TemplateTrainSegmentInspector() {
   };
 
   const removeFront = async () => {
-    await manager.api.data.popFrontTemplateTrainSegment(train.id);
+    await manager.api.ops.templateTrain.popFrontTemplateTrainSegment(train.id);
     await reload(train.id);
   };
 
   const removeBack = async () => {
-    await manager.api.data.popBackTemplateTrainSegment(train.id);
+    await manager.api.ops.templateTrain.popBackTemplateTrainSegment(train.id);
     await reload(train.id);
   };
 
@@ -129,7 +129,7 @@ export function TemplateTrainSegmentInspector() {
     index: number,
     section: TemplateTrainSection,
   ) => {
-    await manager.api.data.updateTemplateTrainSection(train.id, index, section);
+    await manager.api.ops.templateTrain.updateTemplateTrainSection(train.id, index, section);
   };
 
   const setRunningTime = async (
