@@ -1,24 +1,36 @@
-import { useCallback, useEffect, useState } from "react";
-import { Button, Group, Stack, Table, TextInput } from "@mantine/core";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Group, Stack, Table, Text, TextInput } from "@mantine/core";
 import { WeaverailExtension } from "@weaverail/extensions";
 import { WeaverailApi } from "@weaverail/api";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useProjectEvents } from "../app/src/useProjectEvents";
 import { useSelection } from "../app/src/SelectionContext";
-import type { Timetable } from "@weaverail/types";
+import type { LineSegment, Station, Timetable, Train } from "@weaverail/types";
 import { EmptyMessage } from "./EmptyMessage";
 
 export function TimetableViewer() {
   const { manager } = useExtensionManager();
-  const { selectTimetable, clearSelection } = useSelection();
+  const { selection, selectTimetable, clearSelection } = useSelection();
   const [timetables, setTimetables] = useState<Record<string, Timetable>>({});
+  const [segments, setSegments] = useState<Record<string, LineSegment>>({});
+  const [stations, setStations] = useState<Record<string, Station>>({});
+  const [trains, setTrains] = useState<Record<string, Train>>({});
   const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
-    setTimetables(await manager.api.data.getTimetables());
+    const [nextTimetables, nextSegments, nextStations, nextTrains] = await Promise.all([
+      manager.api.data.getTimetables(),
+      manager.api.data.getSegments(),
+      manager.api.data.getStations(),
+      manager.api.data.getTrains(),
+    ]);
+    setTimetables(nextTimetables);
+    setSegments(nextSegments);
+    setStations(nextStations);
+    setTrains(nextTrains);
   }, [manager]);
 
   useEffect(() => { void reload(); }, [reload]);
@@ -39,7 +51,7 @@ export function TimetableViewer() {
   const rename = async (id: string) => {
     const name = editingName.trim();
     if (!name) return;
-    try { setError(null); await manager.api.ops.timetable.renameTimetable(id, name); setEditingId(null); await reload(); }
+    try { setError(null); await manager.api.ops.timetable.renameTimetable(id, name); setEditingId(null); selectTimetable(id, name); await reload(); }
     catch (e) { setError(String(e)); }
   };
 
@@ -49,6 +61,45 @@ export function TimetableViewer() {
   };
 
   const values = Object.values(timetables);
+  const selectedTimetableId = selection?.kind === "timetable" ? selection.id : null;
+  const selectedTimetable = selectedTimetableId ? timetables[selectedTimetableId] : null;
+
+  const segmentLabel = (segmentId: string) => {
+    const seg = segments[segmentId];
+    if (!seg) return segmentId;
+    const start = stations[seg.start_station]?.name ?? seg.start_station;
+    const end = stations[seg.end_station]?.name ?? seg.end_station;
+    return `${start} - ${end}`;
+  };
+
+  const orderRows = useMemo(() => {
+    if (!selectedTimetable) return [];
+    return Object.entries(selectedTimetable.segment_train_orders).flatMap(([segmentId, orders]) => {
+      const rows: Array<{ segmentId: string; isReversed: boolean; label: string; order: string[] }> = [];
+      rows.push({
+        segmentId,
+        isReversed: false,
+        label: `${segmentLabel(segmentId)}（順行）`,
+        order: orders.prograde.order,
+      });
+      rows.push({
+        segmentId,
+        isReversed: true,
+        label: `${segmentLabel(segmentId)}（逆行）`,
+        order: orders.retrograde.order,
+      });
+      return rows;
+    });
+  }, [selectedTimetable, segments, stations]);
+
+  const moveOrder = async (segmentId: string, isReversed: boolean, fromIndex: number, toIndex: number) => {
+    if (!selectedTimetableId) return;
+    try {
+      setError(null);
+      await manager.api.ops.timetable.changeTrainOrder(selectedTimetableId, segmentId, isReversed, fromIndex, toIndex);
+      await reload();
+    } catch (e) { setError(String(e)); }
+  };
 
   return (
     <Stack>
@@ -56,7 +107,7 @@ export function TimetableViewer() {
         <TextInput label="時刻表名" placeholder="時刻表名" value={newName} onChange={(e) => setNewName(e.currentTarget.value)} onKeyDown={(e)=>{if(e.key==='Enter') void add();}} />
         <Button onClick={() => void add()}>時刻表を追加</Button>
       </Group>
-      {error && <div style={{ color: "crimson" }}>{error}</div>}
+      {error && <div style={{ color: "crimson", whiteSpace: "pre-wrap" }}>{error}</div>}
       <Table>
         <Table.Thead>
           <Table.Tr>
@@ -68,7 +119,7 @@ export function TimetableViewer() {
         </Table.Thead>
         <Table.Tbody>
           {values.map((timetable) => (
-            <Table.Tr key={timetable.id}>
+            <Table.Tr key={timetable.id} bg={selectedTimetableId === timetable.id ? "var(--mantine-color-blue-light)" : undefined}>
               <Table.Td>
                 {editingId === timetable.id ? (
                   <Group gap="xs">
@@ -90,6 +141,25 @@ export function TimetableViewer() {
         </Table.Tbody>
       </Table>
       {values.length === 0 && <EmptyMessage text="時刻表がありません。" />}
+
+      <Stack gap="xs" mt="md">
+        <Text fw={600}>列車順序</Text>
+        {!selectedTimetable && <Text c="dimmed">時刻表を選択すると駅間ごとの列車順序を編集できます。</Text>}
+        {selectedTimetable && orderRows.length === 0 && <Text c="dimmed">この時刻表には駅間順序がありません。</Text>}
+        {selectedTimetable && orderRows.map((row) => (
+          <Stack key={`${row.segmentId}:${row.isReversed ? "r" : "p"}`} gap={4} style={{ border: "1px solid #ddd", padding: 8, borderRadius: 6 }}>
+            <Text size="sm" fw={500}>{row.label}</Text>
+            {row.order.length === 0 && <Text size="xs" c="dimmed">列車なし</Text>}
+            {row.order.map((trainId, index) => (
+              <Group key={`${trainId}:${index}`} gap="xs">
+                <Text size="sm" style={{ minWidth: 220 }}>{index + 1}. {trains[trainId]?.name || trainId}</Text>
+                <Button size="compact-xs" variant="light" disabled={index === 0} onClick={() => void moveOrder(row.segmentId, row.isReversed, index, index - 1)}>上へ</Button>
+                <Button size="compact-xs" variant="light" disabled={index === row.order.length - 1} onClick={() => void moveOrder(row.segmentId, row.isReversed, index, index + 1)}>下へ</Button>
+              </Group>
+            ))}
+          </Stack>
+        ))}
+      </Stack>
     </Stack>
   );
 }
