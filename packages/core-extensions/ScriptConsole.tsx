@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Group, Stack, Text, Textarea } from "@mantine/core";
-import ts from "typescript";
+import * as ts from "typescript";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import type { ScriptExecutionResult } from "@weaverail/api";
 
