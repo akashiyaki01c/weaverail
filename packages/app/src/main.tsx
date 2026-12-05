@@ -3,6 +3,7 @@ import App from "./App";
 import { createTheme, MantineProvider } from "@mantine/core";
 import { ExtensionProvider } from "./ExtensionContext";
 import { SelectionProvider } from "./SelectionContext";
+import { setupNativeMenu } from "./nativeMenu";
 import "@mantine/core/styles.css";
 
 const theme = createTheme({
@@ -18,3 +19,11 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     </ExtensionProvider>
   </MantineProvider>,
 );
+
+// Initialize native menu after the app is mounted
+// Using setTimeout to ensure Tauri is fully initialized
+setTimeout(() => {
+  setupNativeMenu().catch((err) => {
+    console.error('Failed to setup native menu:', err);
+  });
+}, 0);
