@@ -16,7 +16,7 @@ use weaverail_operation::{
     app::AppState,
     command::{
         CommandError, SetTrainOrderCommand,
-        train::{AddTrainCommand, RemoveTrainCommand, RenameTrainCommand},
+        train::{AddTrainCommand},
     },
 };
 use weft_rail::shuutle::plan_train_order;

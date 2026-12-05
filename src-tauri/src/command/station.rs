@@ -92,7 +92,7 @@ pub async fn add_track(
     track: Track,
 ) -> Result<(), CommandError> {
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    state
+    let _ = state
         .command_manager
         .execute(Box::new(AddTrackCommand::new(track)));
     Ok(())
@@ -106,7 +106,7 @@ pub async fn remove_track(
     track_id: TrackId,
 ) -> Result<(), CommandError> {
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    state
+    let _ = state
         .command_manager
         .execute(Box::new(RemoveTrackCommand::new(track_id)));
     Ok(())
@@ -121,7 +121,7 @@ pub async fn rename_track(
     name: String,
 ) -> Result<(), CommandError> {
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
-    state
+    let _ = state
         .command_manager
         .execute(Box::new(RenameTrackCommand::new(track_id, &name)));
     Ok(())
