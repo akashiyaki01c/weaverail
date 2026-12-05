@@ -43,3 +43,31 @@ impl ValidationRule for StationNameNotEmptyRule {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::validation;
+    use weaverail_model::model::{Station, WeaverailProject, id::WeaverailId, station::StationId};
+
+    #[test]
+    fn station_name_must_not_be_empty() {
+        let mut project = WeaverailProject::default();
+        let id = StationId::new(WeaverailId::new(1));
+        project.railway.add_station(Station::new(id, " ")).unwrap();
+        let report =
+            validation::validate_scope(&project, ValidationScope::Kind(ObjectKind::Station));
+        assert!(!report.is_ok());
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule_id == "station.name.not_empty")
+        );
+
+        project.railway.stations.get_mut(&id).unwrap().name = "梅田".to_string();
+        let report =
+            validation::validate_scope(&project, ValidationScope::Kind(ObjectKind::Station));
+        assert!(report.is_ok());
+    }
+}

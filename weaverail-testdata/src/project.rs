@@ -61,18 +61,18 @@ fn add_stations(manager: &mut CommandManager) {
         if sta_name.contains("\t") {
             let cell: Vec<&str> = sta_name.split("\t").collect();
             let station = Station::new(StationId::new(manager.project.id_issuer.next()), cell[0]);
-            manager.execute(Box::new(AddStationCommand::new(station.clone())));
+            let _ = manager.execute(Box::new(AddStationCommand::new(station.clone())));
             for track_name in cell[1].split(",") {
                 let track = Track::new(
                     TrackId::new(manager.project.id_issuer.next()),
                     station.id,
                     track_name,
                 );
-                manager.execute(Box::new(AddTrackCommand::new(track)));
+                let _ = manager.execute(Box::new(AddTrackCommand::new(track)));
             }
         } else {
             let id = manager.project.id_issuer.next();
-            manager.execute(Box::new(AddStationCommand::new(Station::new(
+            let _ = manager.execute(Box::new(AddStationCommand::new(Station::new(
                 StationId::new(id),
                 sta_name,
             ))));
@@ -140,14 +140,14 @@ fn add_new_stations(manager: &mut CommandManager) {
             .properties
             .set("jisha", Heddle::Boolean(jisha == "TRUE"));
 
-        manager.execute(Box::new(AddStationCommand::new(station.clone())));
+        let _ = manager.execute(Box::new(AddStationCommand::new(station.clone())));
         for track_name in track_list.split(",") {
             let track = Track::new(
                 TrackId::new(manager.project.id_issuer.next()),
                 station.id,
                 track_name,
             );
-            manager.execute(Box::new(AddTrackCommand::new(track)));
+            let _ = manager.execute(Box::new(AddTrackCommand::new(track)));
         }
     }
 }
@@ -196,9 +196,9 @@ fn add_lines(manager: &mut CommandManager) {
             )));
             before_name = sta_name.to_string();
         }
-        manager.execute(Box::new(AddLineCommand::new(line)));
+        let _ = manager.execute(Box::new(AddLineCommand::new(line)));
         for command in commands {
-            manager.execute(command);
+            let _ = manager.execute(command);
         }
     }
 }
@@ -252,7 +252,7 @@ fn find_template_track_id(
         station_id,
         direction.preferred_track_names()[0],
     );
-    manager.execute(Box::new(AddTrackCommand::new(track.clone())));
+    let _ = manager.execute(Box::new(AddTrackCommand::new(track.clone())));
     track.id
 }
 
@@ -532,7 +532,7 @@ fn add_train_types(manager: &mut CommandManager) {
     let train_types = include_str!("./traintype.csv");
     for train_type in train_types.split("\n") {
         let id = manager.project.id_issuer.next();
-        manager.execute(Box::new(AddTrainTypeCommand::new(TrainType::new(
+        let _ = manager.execute(Box::new(AddTrainTypeCommand::new(TrainType::new(
             TrainTypeId::new(id),
             train_type,
         ))));

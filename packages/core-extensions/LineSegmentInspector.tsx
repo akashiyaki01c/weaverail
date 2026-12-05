@@ -4,6 +4,7 @@ import { WeaverailExtension } from "@weaverail/extensions";
 import { WeaverailApi } from "@weaverail/api";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useSelection } from "../app/src/SelectionContext";
+import { useProjectEvents } from "../app/src/useProjectEvents";
 import type { Line, LineSegment, Station } from "@weaverail/types";
 
 export function LineSegmentInspector() {
@@ -32,6 +33,7 @@ export function LineSegmentInspector() {
       void reload(lineId);
     }
   }, [lineId, reload]);
+  useProjectEvents(() => { if (lineId) void reload(lineId); });
 
   if (!lineId) {
     return (

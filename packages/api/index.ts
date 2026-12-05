@@ -5,6 +5,12 @@ import { WeaverailUiApi } from "./ui";
 export * from "./data";
 export * from "./ops";
 export * from "./ui";
+export * from "./events";
+export * from "./line";
+export * from "./trainType";
+export * from "./timetable";
+export * from "./templateTrain";
+export * from "./train";
 
 export interface WeaverailApi {
 	readonly ops: WeaverailOpsApi;

@@ -1,4 +1,20 @@
 allowBuilds:
   esbuild: false
+
 packages:
   - 'packages/**'
+
+catalog:
+  '@mantine/core': ^9.9.0
+  '@mantine/hooks': ^9.9.0
+  '@tauri-apps/api': ^2.13.0
+  '@tauri-apps/cli': ^2.13.0
+  '@tauri-apps/plugin-opener': ^2.7.3
+  '@types/react': ^19.3.3
+  '@types/react-dom': ^19.3.0
+  '@vitejs/plugin-react': ^6.3.1
+  flexlayout-react: ^0.11.2
+  react: 19.3.1
+  react-dom: 19.3.1
+  typescript: ~5.9.3
+  vite: ^8.4.1

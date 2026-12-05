@@ -83,3 +83,36 @@ impl ValidationRule for TrackStationExistsRule {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::validation;
+    use weaverail_model::model::{
+        Station, Track, WeaverailProject, id::WeaverailId, station::StationId, track::TrackId,
+    };
+
+    #[test]
+    fn track_validation_reports_missing_station_and_empty_name() {
+        let mut project = WeaverailProject::default();
+        let station_id = StationId::new(WeaverailId::new(1));
+        let track_id = TrackId::new(WeaverailId::new(2));
+        project
+            .railway
+            .tracks
+            .insert(track_id, Track::new(track_id, station_id, ""));
+        let report = validation::validate_scope(&project, ValidationScope::Kind(ObjectKind::Track));
+        let codes: Vec<_> = report.diagnostics.iter().map(|d| d.rule_id).collect();
+        assert!(codes.contains(&"track.station_id.exists"));
+        assert!(codes.contains(&"track.name.not_empty"));
+
+        project
+            .railway
+            .add_station(Station::new(station_id, "梅田"))
+            .unwrap();
+        project.railway.tracks.get_mut(&track_id).unwrap().name = "1番線".to_string();
+        assert!(
+            validation::validate_scope(&project, ValidationScope::Kind(ObjectKind::Track)).is_ok()
+        );
+    }
+}

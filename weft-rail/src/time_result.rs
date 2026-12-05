@@ -74,7 +74,7 @@ pub fn get_time_result(
                 } else if let Some(id) = departure_node {
                     id.stop_type.clone()
                 } else {
-                    panic!()
+                    return Err(ModelError::ObjectNotFound);
                 }
             };
             let arrival_segment_time = if let (Some(arrival), Some(departure)) =

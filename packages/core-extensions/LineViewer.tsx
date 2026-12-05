@@ -1,58 +1,252 @@
-import { useCallback, useEffect, useState } from "react";
-import { Button, Stack, Table } from "@mantine/core";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Group, NativeSelect, Stack, Table, Text, TextInput } from "@mantine/core";
 import { WeaverailExtension } from "@weaverail/extensions";
 import { WeaverailApi } from "@weaverail/api";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useSelection } from "../app/src/SelectionContext";
-import type { Line } from "@weaverail/types";
+import { useProjectEvents } from "../app/src/useProjectEvents";
+import type { Line, LineSegment, Station } from "@weaverail/types";
 import { EmptyMessage } from "./EmptyMessage";
 
 export function LineViewer() {
   const { manager } = useExtensionManager();
-  const { selectLine } = useSelection();
+  const { selection, selectLine, clearSelection } = useSelection();
   const [lines, setLines] = useState<Record<string, Line>>({});
+  const [segments, setSegments] = useState<Record<string, LineSegment>>({});
+  const [stations, setStations] = useState<Record<string, Station>>({});
+  const [newLineName, setNewLineName] = useState("");
+  const [editingLineId, setEditingLineId] = useState<string | null>(null);
+  const [editingLineName, setEditingLineName] = useState("");
+  const [selectedLineId, setSelectedLineId] = useState("");
+  const [startStationId, setStartStationId] = useState("");
+  const [endStationId, setEndStationId] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
-    setLines(await manager.api.data.getLines());
+    const [nextLines, nextSegments, nextStations] = await Promise.all([
+      manager.api.data.getLines(),
+      manager.api.data.getSegments(),
+      manager.api.data.getStations(),
+    ]);
+    setLines(nextLines);
+    setSegments(nextSegments);
+    setStations(nextStations);
+    const lineIds = Object.keys(nextLines);
+    setSelectedLineId((current) => (current && lineIds.includes(current) ? current : lineIds[0] ?? ""));
+    const stationIds = Object.keys(nextStations);
+    setStartStationId((current) => (current && stationIds.includes(current) ? current : stationIds[0] ?? ""));
+    setEndStationId((current) => (current && stationIds.includes(current) ? current : stationIds[1] ?? stationIds[0] ?? ""));
   }, [manager]);
 
+  useEffect(() => { void reload(); }, [reload]);
+  useProjectEvents(() => { void reload(); });
+
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    if (selection?.kind === "line") setSelectedLineId(selection.id);
+  }, [selection]);
+
+  const selectedLine = selectedLineId ? lines[selectedLineId] : undefined;
+
+  const addLine = async () => {
+    const name = newLineName.trim();
+    if (!name) return;
+    try {
+      setError(null);
+      const id = await manager.api.ops.line.newLineId();
+      await manager.api.ops.line.addLine({ id, name, segments: [], properties: {} } as Line);
+      setNewLineName("");
+      await reload();
+      selectLine(id, name);
+      setSelectedLineId(id);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const renameLine = async (lineId: string) => {
+    const name = editingLineName.trim();
+    if (!name) return;
+    try {
+      setError(null);
+      await manager.api.ops.line.renameLine(lineId, name);
+      setEditingLineId(null);
+      selectLine(lineId, name);
+      await reload();
+    } catch (e) { setError(String(e)); }
+  };
+
+  const removeLine = async (lineId: string) => {
+    try {
+      setError(null);
+      await manager.api.ops.line.removeLine(lineId);
+      clearSelection();
+      await reload();
+    } catch (e) { setError(String(e)); }
+  };
+
+  const stationName = (stationId: string) => stations[stationId]?.name ?? stationId;
+  const stationOptions = useMemo(
+    () => Object.values(stations).map((s) => ({ value: s.id, label: s.name || s.id })),
+    [stations],
+  );
+
+  const segmentOptions = useMemo(() => {
+    if (!selectedLine) return [] as Array<{ value: string; label: string; isReversed: boolean; segmentId: string }>;
+    const refs = selectedLine.segments;
+    let lastStationId: string | null = null;
+    if (refs.length === 0) {
+      lastStationId = null;
+    } else {
+      const lastRef = refs[refs.length - 1];
+      const lastSeg = segments[lastRef.segment_id];
+      if (lastSeg) lastStationId = lastRef.is_reversed ? lastSeg.start_station : lastSeg.end_station;
+    }
+    return Object.values(segments)
+      .flatMap((seg) => {
+        const start = stationName(seg.start_station);
+        const end = stationName(seg.end_station);
+        const items: Array<{ value: string; label: string; isReversed: boolean; segmentId: string }> = [];
+        if (!lastStationId || seg.start_station === lastStationId) {
+          items.push({ value: `${seg.id}:f`, label: `${start} → ${end}`, isReversed: false, segmentId: seg.id });
+        }
+        if (!lastStationId || seg.end_station === lastStationId) {
+          items.push({ value: `${seg.id}:r`, label: `${end} → ${start}`, isReversed: true, segmentId: seg.id });
+        }
+        return items;
+      })
+      .sort((a, b) => a.label.localeCompare(b.label, "ja"));
+  }, [selectedLine, segments, stations]);
+
+  const [selectedSegmentOption, setSelectedSegmentOption] = useState("");
+  useEffect(() => {
+    setSelectedSegmentOption((current) => (segmentOptions.some((o) => o.value === current) ? current : segmentOptions[0]?.value ?? ""));
+  }, [segmentOptions]);
+
+  const addSegmentToLine = async () => {
+    if (!selectedLineId || !startStationId || !endStationId) return;
+    if (startStationId === endStationId) {
+      setError("開始駅と終了駅は異なる駅を選んでください。");
+      return;
+    }
+    try {
+      setError(null);
+      const segmentId = await manager.api.ops.line.newLineSegmentId();
+      await manager.api.ops.line.addLineSegment({
+        id: segmentId,
+        start_station: startStationId,
+        end_station: endStationId,
+        properties: {},
+      } as LineSegment);
+      // push in a direction that matches current line end when possible
+      const line = lines[selectedLineId];
+      const refs = line?.segments ?? [];
+      let isReversed = false;
+      if (refs.length > 0) {
+        const lastRef = refs[refs.length - 1];
+        const lastSeg = segments[lastRef.segment_id];
+        const lastStationId = lastSeg ? (lastRef.is_reversed ? lastSeg.start_station : lastSeg.end_station) : null;
+        if (lastStationId === startStationId) {
+          isReversed = false;
+        } else if (lastStationId === endStationId) {
+          isReversed = true;
+        } else {
+          throw new Error("新しい駅間が路線末尾に接続しません。先頭/末尾に接続する駅を選んでください。");
+        }
+      }
+      await manager.api.ops.line.pushBackLineSegment(selectedLineId, segmentId, isReversed);
+      await reload();
+    } catch (e) { setError(String(e)); }
+  };
+
+  const pushExistingSegment = async () => {
+    if (!selectedLineId || !selectedSegmentOption) return;
+    const opt = segmentOptions.find((o) => o.value === selectedSegmentOption);
+    if (!opt) return;
+    try {
+      setError(null);
+      await manager.api.ops.line.pushBackLineSegment(selectedLineId, opt.segmentId, opt.isReversed);
+      await reload();
+    } catch (e) { setError(String(e)); }
+  };
+
+  const popBack = async () => {
+    if (!selectedLineId) return;
+    try { setError(null); await manager.api.ops.line.popBackLineSegment(selectedLineId); await reload(); }
+    catch (e) { setError(String(e)); }
+  };
+  const popFront = async () => {
+    if (!selectedLineId) return;
+    try { setError(null); await manager.api.ops.line.popFrontLineSegment(selectedLineId); await reload(); }
+    catch (e) { setError(String(e)); }
+  };
 
   const values = Object.values(lines);
+  const lineOptions = values.map((l) => ({ value: l.id, label: l.name || l.id }));
 
   return (
     <Stack>
+      <Group>
+        <TextInput
+          label="路線名"
+          placeholder="路線名"
+          value={newLineName}
+          onChange={(event) => setNewLineName(event.currentTarget.value)}
+          onKeyDown={(event) => { if (event.key === "Enter") void addLine(); }}
+        />
+        <Button onClick={() => void addLine()}>路線を追加</Button>
+      </Group>
+      {error && <div style={{ color: "crimson", whiteSpace: "pre-wrap" }}>{error}</div>}
       <Table>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>路線名</Table.Th>
             <Table.Th>ID</Table.Th>
             <Table.Th>駅間数</Table.Th>
+            <Table.Th>操作</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
           {values.map((line) => (
-            <Table.Tr key={line.id}>
+            <Table.Tr key={line.id} bg={selectedLineId === line.id ? "var(--mantine-color-blue-light)" : undefined}>
               <Table.Td>
-                <Button
-                  variant="subtle"
-                  size="compact-xs"
-                  onClick={() => {
-                    selectLine(line.id, line.name);
-                  }}
-                >
-                  {line.name}
-                </Button>
+                {editingLineId === line.id ? (
+                  <Group gap="xs">
+                    <TextInput value={editingLineName} onChange={(e) => setEditingLineName(e.currentTarget.value)} onKeyDown={(e)=>{if(e.key==='Enter') void renameLine(line.id);}} size="xs" />
+                    <Button size="xs" onClick={() => void renameLine(line.id)}>保存</Button>
+                    <Button size="xs" variant="subtle" onClick={() => setEditingLineId(null)}>取消</Button>
+                  </Group>
+                ) : (
+                  <Button variant="subtle" size="compact-xs" onClick={() => { setEditingLineId(line.id); setEditingLineName(line.name); setSelectedLineId(line.id); selectLine(line.id, line.name); }}>
+                    {line.name}
+                  </Button>
+                )}
               </Table.Td>
               <Table.Td>{line.id}</Table.Td>
               <Table.Td>{line.segments.length}</Table.Td>
+              <Table.Td>
+                <Button size="xs" color="red" variant="subtle" onClick={() => void removeLine(line.id)}>削除</Button>
+              </Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>
       </Table>
       {values.length === 0 && <EmptyMessage text="路線がありません。" />}
+
+      <Stack gap="xs" mt="md">
+        <Text fw={600}>駅間編集</Text>
+        <NativeSelect label="対象路線" data={lineOptions.length ? lineOptions : [{ value: "", label: "(路線なし)" }]} value={selectedLineId} onChange={(e) => { setSelectedLineId(e.currentTarget.value); const line = lines[e.currentTarget.value]; if (line) selectLine(line.id, line.name); }} />
+        <Group align="end">
+          <NativeSelect label="開始駅" data={stationOptions.length ? stationOptions : [{ value: "", label: "(駅なし)" }]} value={startStationId} onChange={(e) => setStartStationId(e.currentTarget.value)} />
+          <NativeSelect label="終了駅" data={stationOptions.length ? stationOptions : [{ value: "", label: "(駅なし)" }]} value={endStationId} onChange={(e) => setEndStationId(e.currentTarget.value)} />
+          <Button onClick={() => void addSegmentToLine()} disabled={!selectedLineId || !startStationId || !endStationId}>駅間を作成して末尾に追加</Button>
+        </Group>
+        <Group align="end">
+          <NativeSelect label="既存駅間を末尾に追加" data={segmentOptions.length ? segmentOptions.map(({ value, label }) => ({ value, label })) : [{ value: "", label: "(接続可能な駅間なし)" }]} value={selectedSegmentOption} onChange={(e) => setSelectedSegmentOption(e.currentTarget.value)} />
+          <Button onClick={() => void pushExistingSegment()} disabled={!selectedLineId || !selectedSegmentOption}>末尾に追加</Button>
+          <Button variant="light" onClick={() => void popBack()} disabled={!selectedLineId || (selectedLine?.segments.length ?? 0) === 0}>末尾を削除</Button>
+          <Button variant="light" onClick={() => void popFront()} disabled={!selectedLineId || (selectedLine?.segments.length ?? 0) === 0}>先頭を削除</Button>
+        </Group>
+      </Stack>
     </Stack>
   );
 }

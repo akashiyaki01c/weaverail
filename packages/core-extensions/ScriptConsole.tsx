@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Group, Stack, Text, Textarea } from "@mantine/core";
-import ts from "typescript";
+import * as ts from "typescript";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import type { ScriptExecutionResult } from "@weaverail/api";
 
@@ -21,7 +21,11 @@ const FORBIDDEN_IDENTIFIERS = new Set([
 export function ScriptConsole() {
   const { manager } = useExtensionManager();
   const [source, setSource] = useState(
-    '// station/track API example\nconst stations = weaverail.project.railway.stations.list();\nconsole.log(stations.length + " station(s)");',
+    `// read-only API example
+const stations = weaverail.project.railway.stations.list();
+const lines = weaverail.project.railway.lines.list();
+const timetables = weaverail.project.railway.timetables.list();
+console.log({ stations: stations.length, lines: lines.length, timetables: timetables.length });`,
   );
   const [output, setOutput] = useState("");
   const [history, setHistory] = useState<string[]>([]);

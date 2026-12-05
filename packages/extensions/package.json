@@ -13,10 +13,17 @@
   },
   "packageManager": "pnpm@10.32.0",
   "dependencies": {
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.1.6",
-    "@weaverail/api": "workspace:*",
-    "react": "^19.2.5",
-    "react-dom": "^19.1.0"
+    "@weaverail/api": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
   }
 }

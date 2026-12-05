@@ -13,12 +13,23 @@
   },
   "packageManager": "pnpm@10.32.0",
   "dependencies": {
-    "@mantine/core": "^9.0.2",
-    "@types/react": "^19.2.14",
     "@weaverail/api": "workspace:*",
     "@weaverail/extensions": "workspace:*",
-    "@weaverail/types": "workspace:*",
-    "react": "^19.2.5",
-    "typescript": "~5.8.3"
+    "@weaverail/types": "workspace:*"
+  },
+  "peerDependencies": {
+    "@mantine/core": "catalog:",
+    "@mantine/hooks": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@mantine/core": "catalog:",
+    "@mantine/hooks": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
   }
 }

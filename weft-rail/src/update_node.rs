@@ -4,6 +4,10 @@ use weaverail_model::{error::ModelError, model::*, result_weft::NodeType};
 
 use crate::WeftNode;
 
+fn default_headway() -> Time {
+    weaverail_model::model::headway::default_headway()
+}
+
 /// 時刻表の変更を既存ノードグラフへ反映する。
 ///
 /// 始発駅の発車時刻変更は現在 no-op で、列車順序変更では隣接列車間の
@@ -173,4 +177,172 @@ pub enum UpdateType {
     ChangeStartStationDepartureTime(TrainId, Time),
     /// 列車の順序変更
     ChangeTrainOrder(Vec<(bool, LineSegmentId, TrainId, TrainId)>),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use weaverail_model::{
+        model::{
+            id::WeaverailId,
+            line_segment::LineSegmentId,
+            segment_train_order::SegmentTrainOrder,
+            station::StationId,
+            timetable::{SegmentTrainOrders, Timetable, TimetableId},
+            track::TrackId,
+        },
+        result_weft::{NodeId, NodeType},
+    };
+
+    fn train_id(v: u32) -> TrainId {
+        TrainId::new(WeaverailId::new(v))
+    }
+    fn seg_id(v: u32) -> LineSegmentId {
+        LineSegmentId::new(WeaverailId::new(v))
+    }
+
+    fn node(id: usize, train: TrainId, segment: LineSegmentId, node_type: NodeType) -> WeftNode {
+        WeftNode {
+            node_id: NodeId::new(id),
+            station_id: StationId::new(WeaverailId::new(1)),
+            train_id: train,
+            segment_id: segment,
+            track_id: TrackId::new(WeaverailId::new(1)),
+            stop_type: weaverail_model::result_weft::WeftStopType::Stop,
+            edges: smallvec::SmallVec::new(),
+            node_type,
+        }
+    }
+
+    fn timetable_with_order(segment: LineSegmentId, order: Vec<TrainId>) -> Timetable {
+        let mut tt = Timetable::new(TimetableId::new(WeaverailId::new(1)), "t");
+        tt.segment_train_orders.insert(
+            segment,
+            SegmentTrainOrders {
+                prograde: SegmentTrainOrder {
+                    segment_id: segment,
+                    is_reversed: false,
+                    order,
+                    ..Default::default()
+                },
+                retrograde: SegmentTrainOrder::default(),
+            },
+        );
+        tt
+    }
+
+    #[test]
+    fn change_start_station_departure_time_is_noop() {
+        let timetable = Timetable::default();
+        let mut nodes = (WeftNode::default(), HashMap::new());
+        let before = nodes.clone();
+        update_node(
+            &timetable,
+            &mut nodes,
+            UpdateType::ChangeStartStationDepartureTime(train_id(1), Time::new(1, 0, 0)),
+        )
+        .unwrap();
+        assert_eq!(nodes, before);
+    }
+
+    #[test]
+    fn change_train_order_swaps_edges_for_first_two_trains() {
+        let segment = seg_id(10);
+        let t1 = train_id(1);
+        let t2 = train_id(2);
+        let timetable = timetable_with_order(segment, vec![t1, t2]);
+
+        let mut before_dep = node(1, t1, segment, NodeType::Departure);
+        let mut before_arr = node(2, t1, segment, NodeType::Arrival);
+        let current_dep = node(3, t2, segment, NodeType::Departure);
+        let current_arr = node(4, t2, segment, NodeType::Arrival);
+        // before -> current (existing order)
+        before_dep.edges.push((
+            NodeId::new(3),
+            weaverail_model::model::headway::default_headway(),
+        ));
+        before_arr.edges.push((
+            NodeId::new(4),
+            weaverail_model::model::headway::default_headway(),
+        ));
+
+        let mut nodes = (WeftNode::default(), HashMap::new());
+        nodes.1.insert(t1, vec![before_dep, before_arr]);
+        nodes.1.insert(t2, vec![current_dep, current_arr]);
+
+        update_node(
+            &timetable,
+            &mut nodes,
+            UpdateType::ChangeTrainOrder(vec![(false, segment, t1, t2)]),
+        )
+        .unwrap();
+
+        let before = nodes.1.get(&t1).unwrap();
+        let current = nodes.1.get(&t2).unwrap();
+        let before_dep = before
+            .iter()
+            .find(|n| n.node_type == NodeType::Departure)
+            .unwrap();
+        let before_arr = before
+            .iter()
+            .find(|n| n.node_type == NodeType::Arrival)
+            .unwrap();
+        let current_dep = current
+            .iter()
+            .find(|n| n.node_type == NodeType::Departure)
+            .unwrap();
+        let current_arr = current
+            .iter()
+            .find(|n| n.node_type == NodeType::Arrival)
+            .unwrap();
+
+        assert!(before_dep.edges.is_empty());
+        assert!(before_arr.edges.is_empty());
+        assert_eq!(
+            current_dep.edges.as_slice(),
+            &[(
+                NodeId::new(1),
+                weaverail_model::model::headway::default_headway()
+            )]
+        );
+        assert_eq!(
+            current_arr.edges.as_slice(),
+            &[(
+                NodeId::new(2),
+                weaverail_model::model::headway::default_headway()
+            )]
+        );
+    }
+
+    #[test]
+    fn change_train_order_returns_not_found_for_missing_references() {
+        let segment = seg_id(10);
+        let t1 = train_id(1);
+        let t2 = train_id(2);
+        let timetable = timetable_with_order(segment, vec![t1, t2]);
+        let mut nodes = (WeftNode::default(), HashMap::new());
+        // missing train nodes
+        assert_eq!(
+            update_node(
+                &timetable,
+                &mut nodes,
+                UpdateType::ChangeTrainOrder(vec![(false, segment, t1, t2)])
+            ),
+            Err(ModelError::ObjectNotFound)
+        );
+    }
+
+    #[test]
+    fn change_train_order_returns_not_found_for_missing_segment() {
+        let timetable = Timetable::default();
+        let mut nodes = (WeftNode::default(), HashMap::new());
+        assert_eq!(
+            update_node(
+                &timetable,
+                &mut nodes,
+                UpdateType::ChangeTrainOrder(vec![(false, seg_id(99), train_id(1), train_id(2))])
+            ),
+            Err(ModelError::ObjectNotFound)
+        );
+    }
 }

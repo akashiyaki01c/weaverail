@@ -2,15 +2,21 @@ import { createContext, useContext, useMemo, useState } from "react";
 
 export type WeaverailSelection =
   | { kind: "station"; id: string; name: string }
+  | { kind: "track"; id: string; name: string; stationId: string }
   | { kind: "line"; id: string; name: string }
   | { kind: "template-train"; id: string; name: string }
+  | { kind: "timetable"; id: string; name: string }
+  | { kind: "train"; id: string; name: string }
   | null;
 
 interface SelectionContextValue {
   selection: WeaverailSelection;
   selectStation: (id: string, name: string) => void;
+  selectTrack: (id: string, name: string, stationId: string) => void;
   selectLine: (id: string, name: string) => void;
   selectTemplateTrain: (id: string, name: string) => void;
+  selectTimetable: (id: string, name: string) => void;
+  selectTrain: (id: string, name: string) => void;
   clearSelection: () => void;
 }
 
@@ -24,8 +30,11 @@ export function SelectionProvider({ children }: { children: React.ReactNode }) {
       selection,
       selectStation: (id, name) => setSelection({ kind: "station", id, name }),
       selectLine: (id, name) => setSelection({ kind: "line", id, name }),
+      selectTrack: (id, name, stationId) => setSelection({ kind: "track", id, name, stationId }),
       selectTemplateTrain: (id, name) =>
         setSelection({ kind: "template-train", id, name }),
+      selectTimetable: (id, name) => setSelection({ kind: "timetable", id, name }),
+      selectTrain: (id, name) => setSelection({ kind: "train", id, name }),
       clearSelection: () => setSelection(null),
     }),
     [selection],

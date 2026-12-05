@@ -42,3 +42,36 @@ impl ValidationRule for TimetableNameNotEmptyRule {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::validation;
+    use weaverail_model::model::{
+        Timetable, WeaverailProject, id::WeaverailId, timetable::TimetableId,
+    };
+
+    #[test]
+    fn timetable_name_must_not_be_empty() {
+        let mut project = WeaverailProject::default();
+        let id = TimetableId::new(WeaverailId::new(1));
+        project
+            .railway
+            .add_timetable(Timetable::new(id, ""))
+            .unwrap();
+        let report =
+            validation::validate_scope(&project, ValidationScope::Kind(ObjectKind::Timetable));
+        assert!(!report.is_ok());
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule_id == "timetable.name.not_empty")
+        );
+        project.railway.timetables.get_mut(&id).unwrap().name = "平日".to_string();
+        assert!(
+            validation::validate_scope(&project, ValidationScope::Kind(ObjectKind::Timetable))
+                .is_ok()
+        );
+    }
+}

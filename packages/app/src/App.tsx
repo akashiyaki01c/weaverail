@@ -1,5 +1,6 @@
 import "flexlayout-react/style/light.css";
 import { useEffect, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   IJsonTabNode,
   Layout,
@@ -14,6 +15,7 @@ import {
   StationViewerExtension,
   TrackInspectorExtension,
   TimetableViewerExtension,
+  TrainViewerExtension,
   TemplateTrainViewerExtension,
   TemplateTrainSegmentInspectorExtension,
   TrainTypeViewerExtension,
@@ -29,52 +31,70 @@ function App() {
   const { manager } = useExtensionManager();
 
   useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void getCurrentWindow()
+      .onCloseRequested(async (event) => {
+        try {
+          const info = await manager.api.ops.getProjectFileInfo();
+          if (!info.dirty) return;
+          const ok = window.confirm("未保存の変更があります。保存せずに閉じますか？");
+          if (!ok) event.preventDefault();
+        } catch {
+          // If state cannot be checked, do not block closing.
+        }
+      })
+      .then((fn) => {
+        unlisten = fn;
+      });
+    return () => {
+      unlisten?.();
+    };
+  }, [manager]);
+
+  useEffect(() => {
     const unbindPanelRegistered = manager.on("panel-registered", (payload) => {
       setModel((currentModel) => {
         if (payload.slot === "main") {
           const json = currentModel.toJson();
-          json.layout.children[0].children.push({
-            type: "tab",
-            component: payload.panelId,
-            id: payload.panelId,
-            name: payload.name,
-            children: [],
-          });
+          const rootRow = json.layout.children?.[0];
+          if (rootRow && "children" in rootRow) {
+            rootRow.children = [
+              ...(rootRow.children ?? []),
+              {
+                type: "tab",
+                component: payload.panelId,
+                id: payload.panelId,
+                name: payload.name,
+              } satisfies IJsonTabNode,
+            ];
+          }
           return Model.fromJson(json);
         } else {
           // border
           const json = currentModel.toJson();
+          const addTo = (location: "left" | "right" | "bottom") => {
+            const tabs = json.borders?.find((v) => v.location === location);
+            if (!tabs) return;
+            tabs.children = [
+              ...(tabs.children ?? []),
+              {
+                type: "tab",
+                component: payload.panelId,
+                id: payload.panelId,
+                name: payload.name,
+              } satisfies IJsonTabNode,
+            ];
+          };
           switch (payload.slot) {
-            case "sidebar": {
-              const tabs = json.borders?.find((v) => v.location === "left");
-              tabs?.children.push({
-                type: "tab",
-                component: payload.panelId,
-                id: payload.panelId,
-                name: payload.name,
-              } satisfies IJsonTabNode);
+            case "sidebar":
+              addTo("left");
               break;
-            }
-            case "inspector": {
-              const tabs = json.borders?.find((v) => v.location === "right");
-              tabs?.children.push({
-                type: "tab",
-                component: payload.panelId,
-                id: payload.panelId,
-                name: payload.name,
-              } satisfies IJsonTabNode);
+            case "inspector":
+              addTo("right");
               break;
-            }
-            case "bottom": {
-              const tabs = json.borders?.find((v) => v.location === "bottom");
-              tabs?.children.push({
-                type: "tab",
-                component: payload.panelId,
-                id: payload.panelId,
-                name: payload.name,
-              } satisfies IJsonTabNode);
+            case "bottom":
+              addTo("bottom");
               break;
-            }
           }
           return Model.fromJson(json);
         }
@@ -84,12 +104,14 @@ function App() {
     const unbindPanelUnregistered = manager.on("panel-unregistered", (payload) => {
       setModel((currentModel) => {
         const json = currentModel.toJson();
-        json.layout.children[0].children =
-          json.layout.children[0].children.filter(
+        const rootRow = json.layout.children?.[0];
+        if (rootRow && "children" in rootRow) {
+          rootRow.children = (rootRow.children ?? []).filter(
             (node) => node.id !== payload.panelId,
           );
+        }
         json.borders?.forEach((border) => {
-          border.children = border.children.filter(
+          border.children = (border.children ?? []).filter(
             (node) => node.id !== payload.panelId,
           );
         });
@@ -107,6 +129,7 @@ function App() {
       manager.addExtension(new TemplateTrainViewerExtension()),
       manager.addExtension(new TemplateTrainSegmentInspectorExtension()),
       manager.addExtension(new TimetableViewerExtension()),
+      manager.addExtension(new TrainViewerExtension()),
       manager.addExtension(new ScriptConsoleExtension()),
       manager.addExtension(new DiagramViewerExtension()),
     ]).catch((error: unknown) => {
