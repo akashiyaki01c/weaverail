@@ -2,12 +2,12 @@
 
 use std::sync::Mutex;
 
-use weaverail_model::model::timetable::{Timetable, TimetableId};
+use weaverail_model::model::{line_segment::LineSegmentId, timetable::{Timetable, TimetableId}};
 use weaverail_operation::{
     app::AppState,
     command::{
         CommandError,
-        timetable::{AddTimetableCommand, RemoveTimetableCommand, RenameTimetableCommand},
+        timetable::{AddTimetableCommand, ChangeTrainOrderCommand, RemoveTimetableCommand, RenameTimetableCommand},
     },
 };
 
@@ -63,5 +63,27 @@ pub async fn rename_timetable(
     state
         .command_manager
         .execute(Box::new(RenameTimetableCommand::new(timetable_id, &name)))?;
+    Ok(())
+}
+
+/// 時刻表上の列車順序を変更する。
+#[tauri::command]
+#[specta::specta]
+pub async fn change_train_order(
+    state: tauri::State<'_, Mutex<AppState>>,
+    timetable_id: TimetableId,
+    segment_id: LineSegmentId,
+    is_reversed: bool,
+    from_index: u32,
+    to_index: u32,
+) -> Result<(), CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state.command_manager.execute(Box::new(ChangeTrainOrderCommand::new(
+        timetable_id,
+        segment_id,
+        is_reversed,
+        from_index as usize,
+        to_index as usize,
+    )))?;
     Ok(())
 }

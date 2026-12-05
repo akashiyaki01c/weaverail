@@ -80,6 +80,7 @@ pub fn run() {
             crate::command::timetable::add_timetable,
             crate::command::timetable::remove_timetable,
             crate::command::timetable::rename_timetable,
+            crate::command::timetable::change_train_order,
             crate::command::train::new_train_id,
             crate::command::train::add_train,
             crate::command::train::remove_train,
