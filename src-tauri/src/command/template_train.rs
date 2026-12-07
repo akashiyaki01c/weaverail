@@ -15,7 +15,8 @@ use weaverail_operation::{
         },
         template_train_segment::{
             AddTemplateTrainSegmentCommand, PopBackTemplateTrainSegmentCommand,
-            PopFrontTemplateTrainSegmentCommand, UpdateTemplateTrainSectionCommand,
+            PopFrontTemplateTrainSegmentCommand, ReplaceTemplateTrainSegmentCommand,
+            UpdateTemplateTrainSectionCommand,
         },
     },
 };
@@ -107,6 +108,23 @@ pub async fn update_template_train_section(
             index,
             section,
         )))?;
+    Ok(())
+}
+
+/// テンプレート列車の指定駅間を置換する。
+#[tauri::command]
+pub async fn replace_template_train_segment(
+    state: tauri::State<'_, Mutex<AppState>>,
+    template_train_id: TemplateTrainId,
+    target_segment_id: TemplateTrainSegmentId,
+    replacement: TemplateTrainSection,
+) -> Result<(), CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state.command_manager.execute(Box::new(ReplaceTemplateTrainSegmentCommand::new(
+        template_train_id,
+        target_segment_id,
+        replacement,
+    )))?;
     Ok(())
 }
 

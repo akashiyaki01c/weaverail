@@ -49,4 +49,11 @@ export class TemplateTrainApi {
   ): Promise<void> {
     return await invoke("update_template_train_section", { templateTrainId, index, section });
   }
+  public async replaceTemplateTrainSegment(
+    templateTrainId: TemplateTrainId,
+    targetSegmentId: TemplateTrainSegmentId,
+    replacement: TemplateTrainSection,
+  ): Promise<void> {
+    return await invoke("replace_template_train_segment", { templateTrainId, targetSegmentId, replacement });
+  }
 }
