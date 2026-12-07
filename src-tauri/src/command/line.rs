@@ -2,7 +2,7 @@
 
 use std::sync::Mutex;
 
-use weaverail_model::model::line::{Line, LineId};
+use weaverail_model::model::line::{Line, LineId, SegmentRef};
 use weaverail_model::model::line_segment::{LineSegment, LineSegmentId};
 use weaverail_operation::{
     app::AppState,
@@ -11,7 +11,7 @@ use weaverail_operation::{
         line::{AddLineCommand, RemoveLineCommand, RenameLineCommand},
         segment::{
             AddSegmentCommand, PopBackSegmentCommand, PopFrontSegmentCommand,
-            PushBackSegmentCommand, PushFrontSegmentCommand,
+            PushBackSegmentCommand, PushFrontSegmentCommand, ReplaceSegmentCommand,
         },
     },
 };
@@ -154,5 +154,23 @@ pub async fn pop_front_line_segment(
     state
         .command_manager
         .execute(Box::new(PopFrontSegmentCommand::new(line_id)))?;
+    Ok(())
+}
+
+/// 路線上の駅間を置換する。
+#[tauri::command]
+#[specta::specta]
+pub async fn replace_line_segment(
+    state: tauri::State<'_, Mutex<AppState>>,
+    line_id: LineId,
+    target_segment_id: LineSegmentId,
+    replacements: Vec<SegmentRef>,
+) -> Result<(), CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state.command_manager.execute(Box::new(ReplaceSegmentCommand::new(
+        line_id,
+        target_segment_id,
+        replacements,
+    )))?;
     Ok(())
 }

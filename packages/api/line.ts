@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Line, LineId, LineSegment, LineSegmentId } from "@weaverail/types";
+import { Line, LineId, LineSegment, LineSegmentId, SegmentRef } from "@weaverail/types";
 
 export class LineApi {
   public async newLineId(): Promise<LineId> {
@@ -31,5 +31,8 @@ export class LineApi {
   }
   public async popFrontLineSegment(lineId: LineId): Promise<void> {
     return await invoke("pop_front_line_segment", { lineId });
+  }
+  public async replaceLineSegment(lineId: LineId, targetSegmentId: LineSegmentId, replacements: SegmentRef[]): Promise<void> {
+    return await invoke("replace_line_segment", { lineId, targetSegmentId, replacements });
   }
 }

@@ -72,6 +72,7 @@ pub fn run() {
             crate::command::line::push_front_line_segment,
             crate::command::line::pop_back_line_segment,
             crate::command::line::pop_front_line_segment,
+            crate::command::line::replace_line_segment,
             crate::command::train_type::new_train_type_id,
             crate::command::train_type::add_train_type,
             crate::command::train_type::remove_train_type,

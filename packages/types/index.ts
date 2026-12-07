@@ -17,6 +17,7 @@ export * from "./bindings/Line";
 export * from "./bindings/LineId";
 export * from "./bindings/LineSegment";
 export * from "./bindings/LineSegmentId";
+export * from "./bindings/SegmentRef";
 
 export * from "./bindings/TrainType";
 export * from "./bindings/TrainTypeId";

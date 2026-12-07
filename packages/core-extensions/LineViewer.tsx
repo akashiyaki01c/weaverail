@@ -144,14 +144,46 @@ export function LineViewer() {
       .sort((a, b) => a.label.localeCompare(b.label, "ja"));
   }, [selectedLine, segments, stations]);
 
+  const replaceTargetOptions = useMemo(() => {
+    if (!selectedLine) return [] as Array<{ value: string; label: string; segmentId: string }>;
+    return selectedLine.segments.map((ref, index) => {
+      const seg = segments[ref.segment_id];
+      const start = seg ? stationName(seg.start_station) : "?";
+      const end = seg ? stationName(seg.end_station) : "?";
+      const label = ref.is_reversed ? `${index + 1}: ${end} → ${start}` : `${index + 1}: ${start} → ${end}`;
+      return { value: `${index}:${ref.segment_id}`, label, segmentId: ref.segment_id };
+    });
+  }, [selectedLine, segments, stations]);
+
+  const replaceWithOptions = useMemo(() => {
+    return Object.values(segments)
+      .flatMap((seg) => {
+        const start = stationName(seg.start_station);
+        const end = stationName(seg.end_station);
+        return [
+          { value: `${seg.id}:f`, label: `${start} → ${end}` },
+          { value: `${seg.id}:r`, label: `${end} → ${start}` },
+        ];
+      })
+      .sort((a, b) => a.label.localeCompare(b.label, "ja"));
+  }, [segments, stations]);
+
   const [selectedAppendSegmentOption, setSelectedAppendSegmentOption] = useState("");
   const [selectedPrependSegmentOption, setSelectedPrependSegmentOption] = useState("");
+  const [replaceTargetValue, setReplaceTargetValue] = useState("");
+  const [replaceWithValue, setReplaceWithValue] = useState("");
   useEffect(() => {
     setSelectedAppendSegmentOption((current) => (appendSegmentOptions.some((o) => o.value === current) ? current : appendSegmentOptions[0]?.value ?? ""));
   }, [appendSegmentOptions]);
   useEffect(() => {
     setSelectedPrependSegmentOption((current) => (prependSegmentOptions.some((o) => o.value === current) ? current : prependSegmentOptions[0]?.value ?? ""));
   }, [prependSegmentOptions]);
+  useEffect(() => {
+    setReplaceTargetValue((current) => (replaceTargetOptions.some((o) => o.value === current) ? current : replaceTargetOptions[0]?.value ?? ""));
+  }, [replaceTargetOptions]);
+  useEffect(() => {
+    setReplaceWithValue((current) => (replaceWithOptions.some((o) => o.value === current) ? current : replaceWithOptions[0]?.value ?? ""));
+  }, [replaceWithOptions]);
 
   const addSegmentToLine = async () => {
     if (!selectedLineId || !startStationId || !endStationId) return;
@@ -220,6 +252,21 @@ export function LineViewer() {
     if (!selectedLineId) return;
     try { setError(null); await manager.api.ops.line.popFrontLineSegment(selectedLineId); await reload(); }
     catch (e) { setError(String(e)); }
+  };
+
+  const replaceSegment = async () => {
+    if (!selectedLineId || !replaceTargetValue || !replaceWithValue) return;
+    const target = replaceTargetOptions.find((o) => o.value === replaceTargetValue);
+    const replacement = replaceWithValue;
+    if (!target) return;
+    const [segmentId, dir] = replacement.split(":");
+    try {
+      setError(null);
+      await manager.api.ops.line.replaceLineSegment(selectedLineId, target.segmentId, [
+        { segment_id: segmentId, is_reversed: dir === "r" },
+      ]);
+      await reload();
+    } catch (e) { setError(String(e)); }
   };
 
   const values = Object.values(lines);
@@ -291,6 +338,11 @@ export function LineViewer() {
           <NativeSelect label="既存駅間を先頭に追加" data={prependSegmentOptions.length ? prependSegmentOptions.map(({ value, label }) => ({ value, label })) : [{ value: "", label: "(接続可能な駅間なし)" }]} value={selectedPrependSegmentOption} onChange={(e) => setSelectedPrependSegmentOption(e.currentTarget.value)} />
           <Button onClick={() => void pushExistingSegmentFront()} disabled={!selectedLineId || !selectedPrependSegmentOption}>先頭に追加</Button>
           <Button variant="light" onClick={() => void popFront()} disabled={!selectedLineId || (selectedLine?.segments.length ?? 0) === 0}>先頭を削除</Button>
+        </Group>
+        <Group align="end">
+          <NativeSelect label="置換対象（路線内）" data={replaceTargetOptions.length ? replaceTargetOptions.map(({ value, label }) => ({ value, label })) : [{ value: "", label: "(駅間なし)" }]} value={replaceTargetValue} onChange={(e) => setReplaceTargetValue(e.currentTarget.value)} />
+          <NativeSelect label="置換後の駅間" data={replaceWithOptions.length ? replaceWithOptions : [{ value: "", label: "(駅間なし)" }]} value={replaceWithValue} onChange={(e) => setReplaceWithValue(e.currentTarget.value)} />
+          <Button onClick={() => void replaceSegment()} disabled={!selectedLineId || !replaceTargetValue || !replaceWithValue}>駅間を置換</Button>
         </Group>
       </Stack>
     </Stack>
