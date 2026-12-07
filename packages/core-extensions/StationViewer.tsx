@@ -128,7 +128,7 @@ function StationViewer() {
 
 function TrackInspector() {
   const { manager } = useExtensionManager();
-  const { selection } = useSelection();
+  const { selection, selectTrack, clearSelection } = useSelection();
   const stationId = selection?.kind === "station" ? selection.id : null;
   const stationName = selection?.kind === "station" ? selection.name : null;
   const [tracks, setTracks] = useState<{ [x: string]: Track }>({});
@@ -180,11 +180,15 @@ function TrackInspector() {
     if (!name) return;
     await manager.api.ops.station.rename_track(trackId, name);
     setEditingTrackId(null);
-    if (stationId) await reloadTracks(stationId);
+    if (stationId) {
+      selectTrack(trackId, name, stationId);
+      await reloadTracks(stationId);
+    }
   };
 
   const removeTrack = async (trackId: string) => {
     await manager.api.ops.station.remove_track(trackId);
+    if (selection?.kind === "track" && selection.id === trackId) clearSelection();
     if (stationId) await reloadTracks(stationId);
   };
 
@@ -215,6 +219,7 @@ function TrackInspector() {
                 onClick={() => {
                   setEditingTrackId(track.id);
                   setEditingTrackName(track.name);
+                  if (stationId) selectTrack(track.id, track.name, stationId);
                 }}
               >
                 {track.name}

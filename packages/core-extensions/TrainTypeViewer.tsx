@@ -4,11 +4,13 @@ import { WeaverailExtension } from "@weaverail/extensions";
 import { WeaverailApi } from "@weaverail/api";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useProjectEvents } from "../app/src/useProjectEvents";
+import { useSelection } from "../app/src/SelectionContext";
 import type { TrainType } from "@weaverail/types";
 import { EmptyMessage } from "./EmptyMessage";
 
 export function TrainTypeViewer() {
   const { manager } = useExtensionManager();
+  const { selection, selectTrainType, clearSelection } = useSelection();
   const [trainTypes, setTrainTypes] = useState<Record<string, TrainType>>({});
   const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -37,12 +39,12 @@ export function TrainTypeViewer() {
   const rename = async (id: string) => {
     const name = editingName.trim();
     if (!name) return;
-    try { setError(null); await manager.api.ops.trainType.renameTrainType(id, name); setEditingId(null); await reload(); }
+    try { setError(null); await manager.api.ops.trainType.renameTrainType(id, name); setEditingId(null); selectTrainType(id, name); await reload(); }
     catch (e) { setError(String(e)); }
   };
 
   const remove = async (id: string) => {
-    try { setError(null); await manager.api.ops.trainType.removeTrainType(id); await reload(); }
+    try { setError(null); await manager.api.ops.trainType.removeTrainType(id); if (selection?.kind === "train-type" && selection.id === id) clearSelection(); await reload(); }
     catch (e) { setError(String(e)); }
   };
 
@@ -65,7 +67,7 @@ export function TrainTypeViewer() {
         </Table.Thead>
         <Table.Tbody>
           {values.map((trainType) => (
-            <Table.Tr key={trainType.id}>
+            <Table.Tr key={trainType.id} bg={selection?.kind === "train-type" && selection.id === trainType.id ? "var(--mantine-color-blue-light)" : undefined}>
               <Table.Td>
                 {editingId === trainType.id ? (
                   <Group gap="xs">
@@ -74,7 +76,7 @@ export function TrainTypeViewer() {
                     <Button size="xs" variant="subtle" onClick={() => setEditingId(null)}>取消</Button>
                   </Group>
                 ) : (
-                  <Button variant="subtle" size="compact-xs" onClick={() => { setEditingId(trainType.id); setEditingName(trainType.name); }}>{trainType.name}</Button>
+                  <Button variant="subtle" size="compact-xs" onClick={() => { setEditingId(trainType.id); setEditingName(trainType.name); selectTrainType(trainType.id, trainType.name); }}>{trainType.name}</Button>
                 )}
               </Table.Td>
               <Table.Td>{trainType.id}</Table.Td>
