@@ -90,7 +90,7 @@ export function LineViewer() {
     [stations],
   );
 
-  const segmentOptions = useMemo(() => {
+  const appendSegmentOptions = useMemo(() => {
     if (!selectedLine) return [] as Array<{ value: string; label: string; isReversed: boolean; segmentId: string }>;
     const refs = selectedLine.segments;
     let lastStationId: string | null = null;
@@ -117,10 +117,41 @@ export function LineViewer() {
       .sort((a, b) => a.label.localeCompare(b.label, "ja"));
   }, [selectedLine, segments, stations]);
 
-  const [selectedSegmentOption, setSelectedSegmentOption] = useState("");
+  const prependSegmentOptions = useMemo(() => {
+    if (!selectedLine) return [] as Array<{ value: string; label: string; isReversed: boolean; segmentId: string }>;
+    const refs = selectedLine.segments;
+    let firstStationId: string | null = null;
+    if (refs.length === 0) {
+      firstStationId = null;
+    } else {
+      const firstRef = refs[0];
+      const firstSeg = segments[firstRef.segment_id];
+      if (firstSeg) firstStationId = firstRef.is_reversed ? firstSeg.end_station : firstSeg.start_station;
+    }
+    return Object.values(segments)
+      .flatMap((seg) => {
+        const start = stationName(seg.start_station);
+        const end = stationName(seg.end_station);
+        const items: Array<{ value: string; label: string; isReversed: boolean; segmentId: string }> = [];
+        if (!firstStationId || seg.end_station === firstStationId) {
+          items.push({ value: `${seg.id}:f`, label: `${start} → ${end}`, isReversed: false, segmentId: seg.id });
+        }
+        if (!firstStationId || seg.start_station === firstStationId) {
+          items.push({ value: `${seg.id}:r`, label: `${end} → ${start}`, isReversed: true, segmentId: seg.id });
+        }
+        return items;
+      })
+      .sort((a, b) => a.label.localeCompare(b.label, "ja"));
+  }, [selectedLine, segments, stations]);
+
+  const [selectedAppendSegmentOption, setSelectedAppendSegmentOption] = useState("");
+  const [selectedPrependSegmentOption, setSelectedPrependSegmentOption] = useState("");
   useEffect(() => {
-    setSelectedSegmentOption((current) => (segmentOptions.some((o) => o.value === current) ? current : segmentOptions[0]?.value ?? ""));
-  }, [segmentOptions]);
+    setSelectedAppendSegmentOption((current) => (appendSegmentOptions.some((o) => o.value === current) ? current : appendSegmentOptions[0]?.value ?? ""));
+  }, [appendSegmentOptions]);
+  useEffect(() => {
+    setSelectedPrependSegmentOption((current) => (prependSegmentOptions.some((o) => o.value === current) ? current : prependSegmentOptions[0]?.value ?? ""));
+  }, [prependSegmentOptions]);
 
   const addSegmentToLine = async () => {
     if (!selectedLineId || !startStationId || !endStationId) return;
@@ -159,12 +190,23 @@ export function LineViewer() {
   };
 
   const pushExistingSegment = async () => {
-    if (!selectedLineId || !selectedSegmentOption) return;
-    const opt = segmentOptions.find((o) => o.value === selectedSegmentOption);
+    if (!selectedLineId || !selectedAppendSegmentOption) return;
+    const opt = appendSegmentOptions.find((o) => o.value === selectedAppendSegmentOption);
     if (!opt) return;
     try {
       setError(null);
       await manager.api.ops.line.pushBackLineSegment(selectedLineId, opt.segmentId, opt.isReversed);
+      await reload();
+    } catch (e) { setError(String(e)); }
+  };
+
+  const pushExistingSegmentFront = async () => {
+    if (!selectedLineId || !selectedPrependSegmentOption) return;
+    const opt = prependSegmentOptions.find((o) => o.value === selectedPrependSegmentOption);
+    if (!opt) return;
+    try {
+      setError(null);
+      await manager.api.ops.line.pushFrontLineSegment(selectedLineId, opt.segmentId, opt.isReversed);
       await reload();
     } catch (e) { setError(String(e)); }
   };
@@ -241,9 +283,13 @@ export function LineViewer() {
           <Button onClick={() => void addSegmentToLine()} disabled={!selectedLineId || !startStationId || !endStationId}>駅間を作成して末尾に追加</Button>
         </Group>
         <Group align="end">
-          <NativeSelect label="既存駅間を末尾に追加" data={segmentOptions.length ? segmentOptions.map(({ value, label }) => ({ value, label })) : [{ value: "", label: "(接続可能な駅間なし)" }]} value={selectedSegmentOption} onChange={(e) => setSelectedSegmentOption(e.currentTarget.value)} />
-          <Button onClick={() => void pushExistingSegment()} disabled={!selectedLineId || !selectedSegmentOption}>末尾に追加</Button>
+          <NativeSelect label="既存駅間を末尾に追加" data={appendSegmentOptions.length ? appendSegmentOptions.map(({ value, label }) => ({ value, label })) : [{ value: "", label: "(接続可能な駅間なし)" }]} value={selectedAppendSegmentOption} onChange={(e) => setSelectedAppendSegmentOption(e.currentTarget.value)} />
+          <Button onClick={() => void pushExistingSegment()} disabled={!selectedLineId || !selectedAppendSegmentOption}>末尾に追加</Button>
           <Button variant="light" onClick={() => void popBack()} disabled={!selectedLineId || (selectedLine?.segments.length ?? 0) === 0}>末尾を削除</Button>
+        </Group>
+        <Group align="end">
+          <NativeSelect label="既存駅間を先頭に追加" data={prependSegmentOptions.length ? prependSegmentOptions.map(({ value, label }) => ({ value, label })) : [{ value: "", label: "(接続可能な駅間なし)" }]} value={selectedPrependSegmentOption} onChange={(e) => setSelectedPrependSegmentOption(e.currentTarget.value)} />
+          <Button onClick={() => void pushExistingSegmentFront()} disabled={!selectedLineId || !selectedPrependSegmentOption}>先頭に追加</Button>
           <Button variant="light" onClick={() => void popFront()} disabled={!selectedLineId || (selectedLine?.segments.length ?? 0) === 0}>先頭を削除</Button>
         </Group>
       </Stack>
