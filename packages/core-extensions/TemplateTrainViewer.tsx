@@ -10,7 +10,7 @@ import { EmptyMessage } from "./EmptyMessage";
 
 export function TemplateTrainViewer() {
   const { manager } = useExtensionManager();
-  const { selectTemplateTrain, clearSelection } = useSelection();
+  const { selection, selectTemplateTrain, clearSelection } = useSelection();
   const [templateTrains, setTemplateTrains] = useState<Record<string, TemplateTrain>>({});
   const [trainTypes, setTrainTypes] = useState<Record<string, TrainType>>({});
   const [newName, setNewName] = useState("");
@@ -60,7 +60,20 @@ export function TemplateTrainViewer() {
   };
 
   const remove = async (id: string) => {
-    try { setError(null); await manager.api.ops.templateTrain.removeTemplateTrain(id); clearSelection(); await reload(); }
+    try { setError(null); await manager.api.ops.templateTrain.removeTemplateTrain(id); if (selection?.kind === "template-train" && selection.id === id) clearSelection(); await reload(); }
+    catch (e) { setError(String(e)); }
+  };
+
+  const selectedId = selection?.kind === "template-train" ? selection.id : null;
+  const selected = selectedId ? templateTrains[selectedId] : undefined;
+  const popBack = async () => {
+    if (!selectedId) return;
+    try { setError(null); await manager.api.ops.templateTrain.popBackTemplateTrainSegment(selectedId); await reload(); }
+    catch (e) { setError(String(e)); }
+  };
+  const popFront = async () => {
+    if (!selectedId) return;
+    try { setError(null); await manager.api.ops.templateTrain.popFrontTemplateTrainSegment(selectedId); await reload(); }
     catch (e) { setError(String(e)); }
   };
 
@@ -87,7 +100,7 @@ export function TemplateTrainViewer() {
         </Table.Thead>
         <Table.Tbody>
           {values.map((templateTrain) => (
-            <Table.Tr key={templateTrain.id}>
+            <Table.Tr key={templateTrain.id} bg={selectedId === templateTrain.id ? "var(--mantine-color-blue-light)" : undefined}>
               <Table.Td>
                 {editingId === templateTrain.id ? (
                   <Group gap="xs">
@@ -110,6 +123,14 @@ export function TemplateTrainViewer() {
         </Table.Tbody>
       </Table>
       {values.length === 0 && <EmptyMessage text="テンプレート列車がありません。" />}
+      <Stack gap="xs" mt="md">
+        <div style={{ fontWeight: 600 }}>区間編集</div>
+        <Group>
+          <Button variant="light" onClick={() => void popFront()} disabled={!selected || selected.segments.length === 0}>先頭を削除</Button>
+          <Button variant="light" onClick={() => void popBack()} disabled={!selected || selected.segments.length === 0}>末尾を削除</Button>
+        </Group>
+        {selected ? <div style={{ fontSize: 12, color: "var(--mantine-color-dimmed)" }}>選択中: {selected.name} / 区間数 {selected.segments.length}</div> : <EmptyMessage text="テンプレート列車を選択すると区間を編集できます。" />}
+      </Stack>
     </Stack>
   );
 }
