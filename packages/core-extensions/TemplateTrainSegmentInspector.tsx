@@ -29,6 +29,7 @@ export function TemplateTrainSegmentInspector() {
   const [tracks, setTracks] = useState<Record<string, Track>>({});
   const [selectedSegmentId, setSelectedSegmentId] = useState<string | null>(null);
   const [runningTimeInput, setRunningTimeInput] = useState<number | string>(60);
+  const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async (selectedTrainId: string) => {
     const [trains, allSegments, allStations, allTracks] = await Promise.all([
@@ -101,7 +102,10 @@ export function TemplateTrainSegmentInspector() {
     const destinationTracks = Object.values(tracks).filter(
       (track) => track.station_id === nextStationId,
     );
-    if (destinationTracks.length === 0) return;
+    if (destinationTracks.length === 0) {
+      setError("到着駅に番線がないため追加できません。");
+      return;
+    }
 
     const [segmentId, stationId] = await Promise.all([
       manager.api.ops.templateTrain.newTemplateTrainSegmentId(),
@@ -121,12 +125,15 @@ export function TemplateTrainSegmentInspector() {
       stop_time: "Pass",
       properties: {},
     };
-    await manager.api.ops.templateTrain.addTemplateTrainSegment(
-      train.id,
-      templateSegment,
-      templateStation,
-    );
-    await reload(train.id);
+    try {
+      setError(null);
+      await manager.api.ops.templateTrain.addTemplateTrainSegment(
+        train.id,
+        templateSegment,
+        templateStation,
+      );
+      await reload(train.id);
+    } catch (e) { setError(String(e)); }
   };
 
   const addSegmentFront = async () => {
@@ -135,11 +142,17 @@ export function TemplateTrainSegmentInspector() {
     if (!segment) return;
 
     const connects = segment.start_station === firstStationId || segment.end_station === firstStationId;
-    if (!connects) return;
+    if (!connects) {
+      setError("選択した駅間は先頭に接続できません。");
+      return;
+    }
     const frontIsReversed = segment.start_station === firstStationId;
     const newFirstStationId = frontIsReversed ? segment.end_station : segment.start_station;
     const startTracks = Object.values(tracks).filter((track) => track.station_id === newFirstStationId);
-    if (startTracks.length === 0) return;
+    if (startTracks.length === 0) {
+      setError("先頭側の駅に番線がないため追加できません。");
+      return;
+    }
 
     const [segmentId, stationId] = await Promise.all([
       manager.api.ops.templateTrain.newTemplateTrainSegmentId(),
@@ -160,26 +173,32 @@ export function TemplateTrainSegmentInspector() {
       stop_time: existingFirstStation.stop_time ?? "Pass",
       properties: {},
     };
-    await manager.api.ops.templateTrain.pushFrontTemplateTrainSegment(train.id, templateSegment, templateStation);
-    await reload(train.id);
+    try {
+      setError(null);
+      await manager.api.ops.templateTrain.pushFrontTemplateTrainSegment(train.id, templateSegment, templateStation);
+      await reload(train.id);
+    } catch (e) { setError(String(e)); }
   };
 
   const removeFront = async () => {
-    await manager.api.ops.templateTrain.popFrontTemplateTrainSegment(train.id);
-    await reload(train.id);
+    try { setError(null); await manager.api.ops.templateTrain.popFrontTemplateTrainSegment(train.id); await reload(train.id); }
+    catch (e) { setError(String(e)); }
   };
 
   const removeBack = async () => {
-    await manager.api.ops.templateTrain.popBackTemplateTrainSegment(train.id);
-    await reload(train.id);
+    try { setError(null); await manager.api.ops.templateTrain.popBackTemplateTrainSegment(train.id); await reload(train.id); }
+    catch (e) { setError(String(e)); }
   };
 
   const updateSection = async (
     index: number,
     section: TemplateTrainSection,
   ) => {
-    await manager.api.ops.templateTrain.updateTemplateTrainSection(train.id, index, section);
-    await reload(train.id);
+    try {
+      setError(null);
+      await manager.api.ops.templateTrain.updateTemplateTrainSection(train.id, index, section);
+      await reload(train.id);
+    } catch (e) { setError(String(e)); }
   };
 
   const setRunningTime = async (
@@ -234,6 +253,7 @@ export function TemplateTrainSegmentInspector() {
   return (
     <Stack gap="sm">
       <strong>{trainName ?? "テンプレート列車"}</strong>
+      {error && <Text c="red" size="sm" style={{ whiteSpace: "pre-wrap" }}>{error}</Text>}
       <Group grow>
         <Select
           label="追加する駅間（末尾/先頭の候補判定あり）"
