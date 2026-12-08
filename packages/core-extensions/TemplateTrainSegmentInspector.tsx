@@ -185,6 +185,44 @@ export function TemplateTrainSegmentInspector() {
     catch (e) { setError(String(e)); }
   };
 
+  const replaceSection = async (index: number, section: TemplateTrainSection) => {
+    if (!selectedSegmentId) {
+      setError("置換する駅間を上のセレクトで選択してください。");
+      return;
+    }
+    const segment = segments[selectedSegmentId];
+    if (!segment) return;
+    const prevStationId = index === 0
+      ? train.start_station.station_id
+      : train.segments[index - 1].station.station_id;
+    const targetStationId = section.station.station_id;
+
+    let isReversed: boolean;
+    if (segment.start_station === prevStationId && segment.end_station === targetStationId) {
+      isReversed = false;
+    } else if (segment.end_station === prevStationId && segment.start_station === targetStationId) {
+      isReversed = true;
+    } else {
+      setError("選択した駅間はこの位置の前後駅に接続しません。");
+      return;
+    }
+
+    const replacement: TemplateTrainSection = {
+      segment: {
+        ...section.segment,
+        segment_id: segment.id,
+        is_reversed: isReversed,
+      },
+      station: { ...section.station },
+    };
+
+    try {
+      setError(null);
+      await manager.api.ops.templateTrain.replaceTemplateTrainSegment(train.id, section.segment.id, replacement);
+      await reload(train.id);
+    } catch (e) { setError(String(e)); }
+  };
+
   const removeBack = async () => {
     try { setError(null); await manager.api.ops.templateTrain.popBackTemplateTrainSegment(train.id); await reload(train.id); }
     catch (e) { setError(String(e)); }
@@ -256,7 +294,7 @@ export function TemplateTrainSegmentInspector() {
       {error && <Text c="red" size="sm" style={{ whiteSpace: "pre-wrap" }}>{error}</Text>}
       <Group grow>
         <Select
-          label="追加する駅間（末尾/先頭の候補判定あり）"
+          label="追加/置換に使う駅間"
           placeholder="駅間を選択"
           data={Object.values(segments).map((segment) => ({
             value: segment.id,
@@ -298,6 +336,7 @@ export function TemplateTrainSegmentInspector() {
             <Table.Th>運転時分</Table.Th>
             <Table.Th>到着駅/番線</Table.Th>
             <Table.Th>停車</Table.Th>
+            <Table.Th>操作</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -368,6 +407,11 @@ export function TemplateTrainSegmentInspector() {
                       />
                     )}
                   </Stack>
+                </Table.Td>
+                <Table.Td>
+                  <Button size="xs" variant="light" onClick={() => void replaceSection(index, section)} disabled={!selectedSegmentId}>
+                    選択駅間で置換
+                  </Button>
                 </Table.Td>
               </Table.Tr>
             );
