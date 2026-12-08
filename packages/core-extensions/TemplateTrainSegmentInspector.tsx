@@ -73,10 +73,20 @@ export function TemplateTrainSegmentInspector() {
     train.segments.length > 0
       ? train.segments[train.segments.length - 1].station.station_id
       : train.start_station.station_id;
+  const firstStationId =
+    train.segments.length > 0
+      ? (train.segments[0].segment.is_reversed
+          ? (segments[train.segments[0].segment.segment_id]?.end_station ?? train.start_station.station_id)
+          : (segments[train.segments[0].segment.segment_id]?.start_station ?? train.start_station.station_id))
+      : train.start_station.station_id;
 
   const addableSegments = Object.values(segments).filter((segment) =>
     segment.start_station === lastStationId ||
     segment.end_station === lastStationId,
+  );
+  const addableFrontSegments = Object.values(segments).filter((segment) =>
+    segment.start_station === firstStationId ||
+    segment.end_station === firstStationId,
   );
 
   const addSegment = async () => {
@@ -116,6 +126,41 @@ export function TemplateTrainSegmentInspector() {
       templateSegment,
       templateStation,
     );
+    await reload(train.id);
+  };
+
+  const addSegmentFront = async () => {
+    if (!selectedSegmentId) return;
+    const segment = segments[selectedSegmentId];
+    if (!segment) return;
+
+    const connects = segment.start_station === firstStationId || segment.end_station === firstStationId;
+    if (!connects) return;
+    const frontIsReversed = segment.start_station === firstStationId;
+    const newFirstStationId = frontIsReversed ? segment.end_station : segment.start_station;
+    const startTracks = Object.values(tracks).filter((track) => track.station_id === newFirstStationId);
+    if (startTracks.length === 0) return;
+
+    const [segmentId, stationId] = await Promise.all([
+      manager.api.ops.templateTrain.newTemplateTrainSegmentId(),
+      manager.api.ops.templateTrain.newTemplateTrainStationId(),
+    ]);
+    const templateSegment: TemplateTrainSegment = {
+      id: segmentId,
+      segment_id: segment.id,
+      is_reversed: frontIsReversed,
+      running_time: Number(runningTimeInput) || 0,
+      properties: {},
+    };
+    const existingFirstStation = train.segments.length > 0 ? train.segments[0].station : train.start_station;
+    const templateStation: TemplateTrainStation = {
+      id: stationId,
+      station_id: firstStationId,
+      track_id: existingFirstStation.track_id,
+      stop_time: existingFirstStation.stop_time ?? "Pass",
+      properties: {},
+    };
+    await manager.api.ops.templateTrain.pushFrontTemplateTrainSegment(train.id, templateSegment, templateStation);
     await reload(train.id);
   };
 
@@ -191,9 +236,9 @@ export function TemplateTrainSegmentInspector() {
       <strong>{trainName ?? "テンプレート列車"}</strong>
       <Group grow>
         <Select
-          label="追加する駅間"
+          label="追加する駅間（末尾/先頭の候補判定あり）"
           placeholder="駅間を選択"
-          data={addableSegments.map((segment) => ({
+          data={Object.values(segments).map((segment) => ({
             value: segment.id,
             label: `${stations[segment.start_station]?.name ?? segment.start_station} - ${stations[segment.end_station]?.name ?? segment.end_station}`,
           }))}
@@ -207,13 +252,23 @@ export function TemplateTrainSegmentInspector() {
           onChange={setRunningTimeInput}
         />
       </Group>
-      <Button
-        size="compact-sm"
-        disabled={!selectedSegmentId || addableSegments.length === 0}
-        onClick={() => void addSegment()}
-      >
-        末尾に追加
-      </Button>
+      <Group>
+        <Button
+          size="compact-sm"
+          disabled={!selectedSegmentId || addableSegments.length === 0}
+          onClick={() => void addSegment()}
+        >
+          末尾に追加
+        </Button>
+        <Button
+          size="compact-sm"
+          variant="light"
+          disabled={!selectedSegmentId || addableFrontSegments.length === 0}
+          onClick={() => void addSegmentFront()}
+        >
+          先頭に追加
+        </Button>
+      </Group>
       <Table>
         <Table.Thead>
           <Table.Tr>
