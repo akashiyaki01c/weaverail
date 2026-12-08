@@ -145,8 +145,13 @@ export function TrainViewer() {
   };
 
   const addDraftRow = () => {
-    const defaultTemplate = Object.keys(templateTrains)[0] ?? "";
-    setSegmentDrafts((prev) => [...prev, { template_train_id: defaultTemplate, start_station_id: "", end_station_id: "" }]);
+    const defaultTemplate = segmentDrafts[segmentDrafts.length - 1]?.template_train_id || Object.keys(templateTrains)[0] || "";
+    const opts = stationOptionsForTemplate(defaultTemplate).map((o) => o.value);
+    setSegmentDrafts((prev) => [...prev, {
+      template_train_id: defaultTemplate,
+      start_station_id: opts[0] ?? "",
+      end_station_id: opts[opts.length - 1] ?? "",
+    }]);
   };
 
   const removeDraftRow = (index: number) => {
@@ -291,7 +296,7 @@ export function TrainViewer() {
               : trains[editingSegmentsId].template_segments.map((seg) => `${templateTrains[seg.template_train_id]?.name ?? seg.template_train_id} (${stationName(seg.start_station_id)} → ${stationName(seg.end_station_id)})`).join(", ")}
           </div>
           <div style={{ fontSize: 12, color: "var(--mantine-color-dimmed)" }}>
-            ※複数のテンプレート参照を順に設定できます（置換保存）。
+            ※複数のテンプレート参照を順に設定できます（置換保存）。駅候補は選択中テンプレート列車の駅に絞り込みます。
           </div>
         </Stack>
       )}
