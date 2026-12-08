@@ -4,6 +4,7 @@ import { WeaverailExtension } from "@weaverail/extensions";
 import { WeaverailApi } from "@weaverail/api";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useSelection } from "../app/src/SelectionContext";
+import { useProjectEvents } from "../app/src/useProjectEvents";
 import type {
   LineSegment,
   Station,
@@ -46,6 +47,9 @@ export function TemplateTrainSegmentInspector() {
     setTrain(null);
     if (trainId) void reload(trainId);
   }, [trainId, reload]);
+  useProjectEvents(() => {
+    if (trainId) void reload(trainId);
+  });
 
   if (!trainId) {
     return (
@@ -130,6 +134,7 @@ export function TemplateTrainSegmentInspector() {
     section: TemplateTrainSection,
   ) => {
     await manager.api.ops.templateTrain.updateTemplateTrainSection(train.id, index, section);
+    await reload(train.id);
   };
 
   const setRunningTime = async (
@@ -149,11 +154,35 @@ export function TemplateTrainSegmentInspector() {
     section: TemplateTrainSection,
     value: string | null,
   ) => {
-    const stopTime: StopType =
-      value === "stop" ? { Stop: 30 } : "Pass";
+    const current = typeof section.station.stop_time === "string" ? 30 : section.station.stop_time.Stop;
+    const stopTime: StopType = value === "stop" ? { Stop: current || 30 } : "Pass";
     await updateSection(index, {
       ...section,
       station: { ...section.station, stop_time: stopTime },
+    });
+  };
+
+  const setStopTimeValue = async (
+    index: number,
+    section: TemplateTrainSection,
+    value: number | string,
+  ) => {
+    const sec = Number(value) || 0;
+    await updateSection(index, {
+      ...section,
+      station: { ...section.station, stop_time: { Stop: sec } },
+    });
+  };
+
+  const setTrack = async (
+    index: number,
+    section: TemplateTrainSection,
+    trackId: string | null,
+  ) => {
+    if (!trackId) return;
+    await updateSection(index, {
+      ...section,
+      station: { ...section.station, track_id: trackId },
     });
   };
 
@@ -192,7 +221,7 @@ export function TemplateTrainSegmentInspector() {
             <Table.Th>駅間</Table.Th>
             <Table.Th>方向</Table.Th>
             <Table.Th>運転時分</Table.Th>
-            <Table.Th>到着駅</Table.Th>
+            <Table.Th>到着駅/番線</Table.Th>
             <Table.Th>停車</Table.Th>
           </Table.Tr>
         </Table.Thead>
@@ -204,6 +233,8 @@ export function TemplateTrainSegmentInspector() {
               stations[segment.start_station]?.name ?? segment.start_station;
             const endName =
               stations[segment.end_station]?.name ?? segment.end_station;
+            const stationTracks = Object.values(tracks).filter((t) => t.station_id === section.station.station_id);
+            const isPass = typeof section.station.stop_time === "string";
             return (
               <Table.Tr key={section.segment.id}>
                 <Table.Td>{index + 1}</Table.Td>
@@ -228,23 +259,40 @@ export function TemplateTrainSegmentInspector() {
                 <Table.Td>
                   {stations[section.station.station_id]?.name ??
                     section.station.station_id}
+                  <div>
+                    <Select
+                      size="xs"
+                      mt={4}
+                      data={stationTracks.map((t) => ({ value: t.id, label: t.name || t.id }))}
+                      value={section.station.track_id}
+                      onChange={(value) => void setTrack(index, section, value)}
+                      placeholder="番線"
+                    />
+                  </div>
                 </Table.Td>
                 <Table.Td>
-                  <Select
-                    size="xs"
-                    data={[
-                      { value: "pass", label: "通過" },
-                      { value: "stop", label: "停車" },
-                    ]}
-                    value={
-                      typeof section.station.stop_time === "string"
-                        ? "pass"
-                        : "stop"
-                    }
-                    onChange={(value) =>
-                      void setStopType(index, section, value)
-                    }
-                  />
+                  <Stack gap={4}>
+                    <Select
+                      size="xs"
+                      data={[
+                        { value: "pass", label: "通過" },
+                        { value: "stop", label: "停車" },
+                      ]}
+                      value={isPass ? "pass" : "stop"}
+                      onChange={(value) =>
+                        void setStopType(index, section, value)
+                      }
+                    />
+                    {!isPass && (
+                      <NumberInput
+                        size="xs"
+                        min={0}
+                        label="停車秒"
+                        value={(section.station.stop_time as { Stop: number }).Stop}
+                        onChange={(value) => void setStopTimeValue(index, section, value)}
+                      />
+                    )}
+                  </Stack>
                 </Table.Td>
               </Table.Tr>
             );
