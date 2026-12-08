@@ -158,6 +158,16 @@ export function TrainViewer() {
     setSegmentDrafts((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const moveDraftRow = (index: number, to: number) => {
+    setSegmentDrafts((prev) => {
+      if (to < 0 || to >= prev.length) return prev;
+      const next = [...prev];
+      const [item] = next.splice(index, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
+  };
+
   const saveSegments = async (train: Train) => {
     if (segmentDrafts.some((d) => !d.template_train_id || !d.start_station_id || !d.end_station_id)) {
       setError("各行のテンプレート列車・開始駅・終了駅を選択してください。");
@@ -280,7 +290,11 @@ export function TrainViewer() {
               <NativeSelect label={index === 0 ? "テンプレート列車" : undefined} data={templateTrainOptions.length ? [{ value: "", label: "(選択)" }, ...templateTrainOptions] : [{ value: "", label: "(テンプレート列車なし)" }]} value={draft.template_train_id} onChange={(e) => updateDraft(index, { template_train_id: e.currentTarget.value })} />
               <NativeSelect label={index === 0 ? "開始駅" : undefined} data={rowStationOptions.length ? [{ value: "", label: "(選択)" }, ...rowStationOptions] : [{ value: "", label: "(駅なし)" }]} value={draft.start_station_id} onChange={(e) => updateDraft(index, { start_station_id: e.currentTarget.value })} />
               <NativeSelect label={index === 0 ? "終了駅" : undefined} data={rowStationOptions.length ? [{ value: "", label: "(選択)" }, ...rowStationOptions] : [{ value: "", label: "(駅なし)" }]} value={draft.end_station_id} onChange={(e) => updateDraft(index, { end_station_id: e.currentTarget.value })} />
-              <Button size="xs" color="red" variant="subtle" onClick={() => removeDraftRow(index)}>削除</Button>
+              <Group gap={4}>
+                <Button size="xs" variant="subtle" onClick={() => moveDraftRow(index, index - 1)} disabled={index === 0}>上へ</Button>
+                <Button size="xs" variant="subtle" onClick={() => moveDraftRow(index, index + 1)} disabled={index === segmentDrafts.length - 1}>下へ</Button>
+                <Button size="xs" color="red" variant="subtle" onClick={() => removeDraftRow(index)}>削除</Button>
+              </Group>
             </Group>
             );
           })}
