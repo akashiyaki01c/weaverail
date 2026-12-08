@@ -566,6 +566,36 @@ mod tests {
     }
 
     #[test]
+    fn update_template_train_start_station_updates_and_undoes() {
+        let mut f = fixture();
+        let emitter = crate::command::EmptyEventEmitter;
+        let new_station = template_station(9, f.station_a);
+        let mut command = UpdateTemplateTrainStartStationCommand::new(f.train_id, new_station.clone());
+
+        command.redo(&mut f.root, &emitter).unwrap();
+        assert_eq!(f.root.railway.template_trains[&f.train_id].start_station, new_station);
+
+        command.undo(&mut f.root, &emitter).unwrap();
+        assert_eq!(f.root.railway.template_trains[&f.train_id].start_station.station_id, f.station_a);
+    }
+
+    #[test]
+    fn update_template_train_start_station_rejects_when_segments_exist() {
+        let mut f = fixture();
+        let emitter = crate::command::EmptyEventEmitter;
+        f.root.railway.push_back_template_segment(
+            f.train_id,
+            template_segment(1, f.segment_ab, false),
+            template_station(2, f.station_b),
+        ).unwrap();
+        let mut command = UpdateTemplateTrainStartStationCommand::new(f.train_id, template_station(9, f.station_b));
+        assert_eq!(
+            command.redo(&mut f.root, &emitter),
+            Err(CommandError::Message("区間が存在するため開始駅は変更できません".to_string()))
+        );
+    }
+
+    #[test]
     fn push_front_template_segment_adds_and_undoes() {
         let mut f = fixture();
         let emitter = crate::command::EmptyEventEmitter;
