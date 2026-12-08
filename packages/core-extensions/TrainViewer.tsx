@@ -40,9 +40,7 @@ export function TrainViewer() {
   const [editingDepartureId, setEditingDepartureId] = useState<string | null>(null);
   const [editingDepartureTime, setEditingDepartureTime] = useState("");
   const [editingSegmentsId, setEditingSegmentsId] = useState<string | null>(null);
-  const [segmentTemplateId, setSegmentTemplateId] = useState("");
-  const [segmentStartStationId, setSegmentStartStationId] = useState("");
-  const [segmentEndStationId, setSegmentEndStationId] = useState("");
+  const [segmentDrafts, setSegmentDrafts] = useState<Array<{ template_train_id: string; start_station_id: string; end_station_id: string }>>([]);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -123,27 +121,35 @@ export function TrainViewer() {
 
   const startEditSegments = (train: Train) => {
     setEditingSegmentsId(train.id);
-    const first = train.template_segments[0];
-    setSegmentTemplateId(first?.template_train_id ?? Object.keys(templateTrains)[0] ?? "");
-    setSegmentStartStationId(first?.start_station_id ?? "");
-    setSegmentEndStationId(first?.end_station_id ?? "");
+    setSegmentDrafts(train.template_segments.map((s) => ({
+      template_train_id: s.template_train_id,
+      start_station_id: s.start_station_id,
+      end_station_id: s.end_station_id,
+    })));
     selectTrain(train.id, train.name);
   };
 
+  const updateDraft = (index: number, patch: Partial<{ template_train_id: string; start_station_id: string; end_station_id: string }>) => {
+    setSegmentDrafts((prev) => prev.map((row, i) => i === index ? { ...row, ...patch } : row));
+  };
+
+  const addDraftRow = () => {
+    const defaultTemplate = Object.keys(templateTrains)[0] ?? "";
+    setSegmentDrafts((prev) => [...prev, { template_train_id: defaultTemplate, start_station_id: "", end_station_id: "" }]);
+  };
+
+  const removeDraftRow = (index: number) => {
+    setSegmentDrafts((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const saveSegments = async (train: Train) => {
-    if (!segmentTemplateId || !segmentStartStationId || !segmentEndStationId) {
-      setError("テンプレート列車・開始駅・終了駅を選択してください。");
+    if (segmentDrafts.some((d) => !d.template_train_id || !d.start_station_id || !d.end_station_id)) {
+      setError("各行のテンプレート列車・開始駅・終了駅を選択してください。");
       return;
     }
     try {
       setError(null);
-      await manager.api.ops.train.replaceTemplateSegments(train.id, [
-        {
-          template_train_id: segmentTemplateId,
-          start_station_id: segmentStartStationId,
-          end_station_id: segmentEndStationId,
-        },
-      ]);
+      await manager.api.ops.train.replaceTemplateSegments(train.id, segmentDrafts);
       setEditingSegmentsId(null);
       await reload();
     } catch (e) { setError(String(e)); }
@@ -243,13 +249,19 @@ export function TrainViewer() {
       {editingSegmentsId && trains[editingSegmentsId] && (
         <Stack gap="xs" mt="md">
           <div style={{ fontWeight: 600 }}>運行区間（テンプレート参照）: {trains[editingSegmentsId].name || trains[editingSegmentsId].id}</div>
-          <Group align="end">
-            <NativeSelect label="テンプレート列車" data={templateTrainOptions.length ? templateTrainOptions : [{ value: "", label: "(テンプレート列車なし)" }]} value={segmentTemplateId} onChange={(e) => setSegmentTemplateId(e.currentTarget.value)} />
-            <NativeSelect label="開始駅" data={stationOptions.length ? [{ value: "", label: "(選択)" }, ...stationOptions] : [{ value: "", label: "(駅なし)" }]} value={segmentStartStationId} onChange={(e) => setSegmentStartStationId(e.currentTarget.value)} />
-            <NativeSelect label="終了駅" data={stationOptions.length ? [{ value: "", label: "(選択)" }, ...stationOptions] : [{ value: "", label: "(駅なし)" }]} value={segmentEndStationId} onChange={(e) => setSegmentEndStationId(e.currentTarget.value)} />
-            <Button onClick={() => void saveSegments(trains[editingSegmentsId])} disabled={!segmentTemplateId || !segmentStartStationId || !segmentEndStationId}>保存</Button>
-            <Button variant="light" color="red" onClick={() => void clearSegments(trains[editingSegmentsId])}>区間を空にする</Button>
-            <Button variant="subtle" onClick={() => setEditingSegmentsId(null)}>閉じる</Button>
+          {segmentDrafts.map((draft, index) => (
+            <Group key={index} align="end">
+              <NativeSelect label={index === 0 ? "テンプレート列車" : undefined} data={templateTrainOptions.length ? [{ value: "", label: "(選択)" }, ...templateTrainOptions] : [{ value: "", label: "(テンプレート列車なし)" }]} value={draft.template_train_id} onChange={(e) => updateDraft(index, { template_train_id: e.currentTarget.value })} />
+              <NativeSelect label={index === 0 ? "開始駅" : undefined} data={stationOptions.length ? [{ value: "", label: "(選択)" }, ...stationOptions] : [{ value: "", label: "(駅なし)" }]} value={draft.start_station_id} onChange={(e) => updateDraft(index, { start_station_id: e.currentTarget.value })} />
+              <NativeSelect label={index === 0 ? "終了駅" : undefined} data={stationOptions.length ? [{ value: "", label: "(選択)" }, ...stationOptions] : [{ value: "", label: "(駅なし)" }]} value={draft.end_station_id} onChange={(e) => updateDraft(index, { end_station_id: e.currentTarget.value })} />
+              <Button size="xs" color="red" variant="subtle" onClick={() => removeDraftRow(index)}>削除</Button>
+            </Group>
+          ))}
+          <Group>
+            <Button size="xs" variant="light" onClick={addDraftRow} disabled={templateTrainOptions.length === 0}>区間を追加</Button>
+            <Button size="xs" onClick={() => void saveSegments(trains[editingSegmentsId])}>保存</Button>
+            <Button size="xs" variant="light" color="red" onClick={() => void clearSegments(trains[editingSegmentsId])}>区間を空にする</Button>
+            <Button size="xs" variant="subtle" onClick={() => setEditingSegmentsId(null)}>閉じる</Button>
           </Group>
           <div style={{ fontSize: 12, color: "var(--mantine-color-dimmed)" }}>
             現在: {trains[editingSegmentsId].template_segments.length === 0
@@ -257,7 +269,7 @@ export function TrainViewer() {
               : trains[editingSegmentsId].template_segments.map((seg) => `${templateTrains[seg.template_train_id]?.name ?? seg.template_train_id} (${stationName(seg.start_station_id)} → ${stationName(seg.end_station_id)})`).join(", ")}
           </div>
           <div style={{ fontSize: 12, color: "var(--mantine-color-dimmed)" }}>
-            ※現状はテンプレート参照1件の設定/置換（空にする含む）に対応しています。
+            ※複数のテンプレート参照を順に設定できます（置換保存）。
           </div>
         </Stack>
       )}
