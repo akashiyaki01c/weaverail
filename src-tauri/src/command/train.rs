@@ -2,12 +2,15 @@
 
 use std::sync::Mutex;
 
-use weaverail_model::model::{time::Time, timetable::TimetableId, train::{Train, TrainId}};
+use weaverail_model::model::{time::Time, timetable::TimetableId, train::{TemplateSegment, Train, TrainId}};
 use weaverail_operation::{
     app::AppState,
     command::{
         CommandError,
-        train::{AddTrainCommand, ChangeDepartureTimeCommand, RemoveTrainCommand, RenameTrainCommand},
+        train::{
+            AddTrainCommand, ChangeDepartureTimeCommand, RemoveTrainCommand, RenameTrainCommand,
+            ReplaceTrainOperationCommand,
+        },
     },
 };
 
@@ -71,6 +74,21 @@ pub async fn change_train_departure_time(
     let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
     state.command_manager.execute(Box::new(
         ChangeDepartureTimeCommand::new(train_id, new_departure_time),
+    ))?;
+    Ok(())
+}
+
+/// 列車のテンプレート区間を置換する。
+#[tauri::command]
+#[specta::specta]
+pub async fn replace_train_template_segments(
+    state: tauri::State<'_, Mutex<AppState>>,
+    train_id: TrainId,
+    template_segments: Vec<TemplateSegment>,
+) -> Result<(), CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state.command_manager.execute(Box::new(
+        ReplaceTrainOperationCommand::new(train_id, template_segments),
     ))?;
     Ok(())
 }

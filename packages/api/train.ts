@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Time, TimetableId, Train, TrainId } from "@weaverail/types";
+import { TemplateSegment, Time, TimetableId, Train, TrainId } from "@weaverail/types";
 
 export class TrainApi {
   public async newTrainId(): Promise<TrainId> {
@@ -16,5 +16,8 @@ export class TrainApi {
   }
   public async changeDepartureTime(trainId: TrainId, newDepartureTime: Time): Promise<void> {
     return await invoke("change_train_departure_time", { trainId, newDepartureTime });
+  }
+  public async replaceTemplateSegments(trainId: TrainId, templateSegments: TemplateSegment[]): Promise<void> {
+    return await invoke("replace_train_template_segments", { trainId, templateSegments });
   }
 }
