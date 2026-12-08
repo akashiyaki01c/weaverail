@@ -113,8 +113,12 @@ export function TrainViewer() {
   };
 
   const remove = async (id: string) => {
-    try { setError(null); await manager.api.ops.train.removeTrain(id); clearSelection(); await reload(); }
-    catch (e) { setError(String(e)); }
+    try {
+      setError(null);
+      await manager.api.ops.train.removeTrain(id);
+      if (selection?.kind === "train" && selection.id === id) clearSelection();
+      await reload();
+    } catch (e) { setError(String(e)); }
   };
 
   const startEditSegments = (train: Train) => {
@@ -180,7 +184,7 @@ export function TrainViewer() {
         </Table.Thead>
         <Table.Tbody>
           {values.map((train) => (
-            <Table.Tr key={train.id}>
+            <Table.Tr key={train.id} bg={selection?.kind === "train" && selection.id === train.id ? "var(--mantine-color-blue-light)" : undefined}>
               <Table.Td>
                 {editingId === train.id ? (
                   <Group gap="xs">
