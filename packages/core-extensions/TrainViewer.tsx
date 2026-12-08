@@ -5,7 +5,7 @@ import { WeaverailApi } from "@weaverail/api";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useSelection } from "../app/src/SelectionContext";
 import { useProjectEvents } from "../app/src/useProjectEvents";
-import type { Time, Timetable, Train } from "@weaverail/types";
+import type { Station, TemplateTrain, Time, Timetable, Train } from "@weaverail/types";
 import { EmptyMessage } from "./EmptyMessage";
 
 function formatTime(seconds: number): string {
@@ -31,21 +31,31 @@ export function TrainViewer() {
   const { selection, selectTrain, clearSelection } = useSelection();
   const [trains, setTrains] = useState<Record<string, Train>>({});
   const [timetables, setTimetables] = useState<Record<string, Timetable>>({});
+  const [templateTrains, setTemplateTrains] = useState<Record<string, TemplateTrain>>({});
+  const [stations, setStations] = useState<Record<string, Station>>({});
   const [newName, setNewName] = useState("");
   const [timetableId, setTimetableId] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [editingDepartureId, setEditingDepartureId] = useState<string | null>(null);
   const [editingDepartureTime, setEditingDepartureTime] = useState("");
+  const [editingSegmentsId, setEditingSegmentsId] = useState<string | null>(null);
+  const [segmentTemplateId, setSegmentTemplateId] = useState("");
+  const [segmentStartStationId, setSegmentStartStationId] = useState("");
+  const [segmentEndStationId, setSegmentEndStationId] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
-    const [nextTrains, nextTimetables] = await Promise.all([
+    const [nextTrains, nextTimetables, nextTemplateTrains, nextStations] = await Promise.all([
       manager.api.data.getTrains(),
       manager.api.data.getTimetables(),
+      manager.api.data.getTemplateTrains(),
+      manager.api.data.getStations(),
     ]);
     setTrains(nextTrains);
     setTimetables(nextTimetables);
+    setTemplateTrains(nextTemplateTrains);
+    setStations(nextStations);
     const ids = Object.keys(nextTimetables);
     setTimetableId((current) => (current && ids.includes(current) ? current : ids[0] ?? ""));
   }, [manager]);
@@ -107,8 +117,48 @@ export function TrainViewer() {
     catch (e) { setError(String(e)); }
   };
 
+  const startEditSegments = (train: Train) => {
+    setEditingSegmentsId(train.id);
+    const first = train.template_segments[0];
+    setSegmentTemplateId(first?.template_train_id ?? Object.keys(templateTrains)[0] ?? "");
+    setSegmentStartStationId(first?.start_station_id ?? "");
+    setSegmentEndStationId(first?.end_station_id ?? "");
+    selectTrain(train.id, train.name);
+  };
+
+  const saveSegments = async (train: Train) => {
+    if (!segmentTemplateId || !segmentStartStationId || !segmentEndStationId) {
+      setError("テンプレート列車・開始駅・終了駅を選択してください。");
+      return;
+    }
+    try {
+      setError(null);
+      await manager.api.ops.train.replaceTemplateSegments(train.id, [
+        {
+          template_train_id: segmentTemplateId,
+          start_station_id: segmentStartStationId,
+          end_station_id: segmentEndStationId,
+        },
+      ]);
+      setEditingSegmentsId(null);
+      await reload();
+    } catch (e) { setError(String(e)); }
+  };
+
+  const clearSegments = async (train: Train) => {
+    try {
+      setError(null);
+      await manager.api.ops.train.replaceTemplateSegments(train.id, []);
+      setEditingSegmentsId(null);
+      await reload();
+    } catch (e) { setError(String(e)); }
+  };
+
   const values = Object.values(trains);
   const timetableOptions = Object.values(timetables).map((t) => ({ value: t.id, label: t.name || t.id }));
+  const templateTrainOptions = Object.values(templateTrains).map((t) => ({ value: t.id, label: t.name || t.id }));
+  const stationOptions = Object.values(stations).map((s) => ({ value: s.id, label: s.name || s.id }));
+  const stationName = (id: string) => stations[id]?.name ?? id;
 
   return (
     <Stack>
@@ -174,12 +224,39 @@ export function TrainViewer() {
               </Table.Td>
               <Table.Td>{timetables[train.timetable_id]?.name ?? train.timetable_id}</Table.Td>
               <Table.Td>{train.id}</Table.Td>
-              <Table.Td><Button size="xs" color="red" variant="subtle" onClick={() => void remove(train.id)}>削除</Button></Table.Td>
+              <Table.Td>
+                <Group gap="xs">
+                  <Button size="xs" variant="subtle" onClick={() => startEditSegments(train)}>区間編集</Button>
+                  <Button size="xs" color="red" variant="subtle" onClick={() => void remove(train.id)}>削除</Button>
+                </Group>
+              </Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>
       </Table>
       {values.length === 0 && <EmptyMessage text="列車がありません。" />}
+
+      {editingSegmentsId && trains[editingSegmentsId] && (
+        <Stack gap="xs" mt="md">
+          <div style={{ fontWeight: 600 }}>運行区間（テンプレート参照）: {trains[editingSegmentsId].name || trains[editingSegmentsId].id}</div>
+          <Group align="end">
+            <NativeSelect label="テンプレート列車" data={templateTrainOptions.length ? templateTrainOptions : [{ value: "", label: "(テンプレート列車なし)" }]} value={segmentTemplateId} onChange={(e) => setSegmentTemplateId(e.currentTarget.value)} />
+            <NativeSelect label="開始駅" data={stationOptions.length ? [{ value: "", label: "(選択)" }, ...stationOptions] : [{ value: "", label: "(駅なし)" }]} value={segmentStartStationId} onChange={(e) => setSegmentStartStationId(e.currentTarget.value)} />
+            <NativeSelect label="終了駅" data={stationOptions.length ? [{ value: "", label: "(選択)" }, ...stationOptions] : [{ value: "", label: "(駅なし)" }]} value={segmentEndStationId} onChange={(e) => setSegmentEndStationId(e.currentTarget.value)} />
+            <Button onClick={() => void saveSegments(trains[editingSegmentsId])} disabled={!segmentTemplateId || !segmentStartStationId || !segmentEndStationId}>保存</Button>
+            <Button variant="light" color="red" onClick={() => void clearSegments(trains[editingSegmentsId])}>区間を空にする</Button>
+            <Button variant="subtle" onClick={() => setEditingSegmentsId(null)}>閉じる</Button>
+          </Group>
+          <div style={{ fontSize: 12, color: "var(--mantine-color-dimmed)" }}>
+            現在: {trains[editingSegmentsId].template_segments.length === 0
+              ? "未設定"
+              : trains[editingSegmentsId].template_segments.map((seg) => `${templateTrains[seg.template_train_id]?.name ?? seg.template_train_id} (${stationName(seg.start_station_id)} → ${stationName(seg.end_station_id)})`).join(", ")}
+          </div>
+          <div style={{ fontSize: 12, color: "var(--mantine-color-dimmed)" }}>
+            ※現状はテンプレート参照1件の設定/置換（空にする含む）に対応しています。
+          </div>
+        </Stack>
+      )}
     </Stack>
   );
 }
