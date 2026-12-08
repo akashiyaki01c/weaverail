@@ -36,6 +36,13 @@ export class TemplateTrainApi {
   ): Promise<void> {
     return await invoke("add_template_train_segment", { templateTrainId, segment, station });
   }
+  public async pushFrontTemplateTrainSegment(
+    templateTrainId: TemplateTrainId,
+    segment: TemplateTrainSegment,
+    station: TemplateTrainStation,
+  ): Promise<void> {
+    return await invoke("push_front_template_train_segment", { templateTrainId, segment, station });
+  }
   public async popFrontTemplateTrainSegment(templateTrainId: TemplateTrainId): Promise<void> {
     return await invoke("pop_front_template_train_segment", { templateTrainId });
   }

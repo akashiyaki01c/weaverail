@@ -15,8 +15,8 @@ use weaverail_operation::{
         },
         template_train_segment::{
             AddTemplateTrainSegmentCommand, PopBackTemplateTrainSegmentCommand,
-            PopFrontTemplateTrainSegmentCommand, ReplaceTemplateTrainSegmentCommand,
-            UpdateTemplateTrainSectionCommand,
+            PopFrontTemplateTrainSegmentCommand, PushFrontTemplateTrainSegmentCommand,
+            ReplaceTemplateTrainSegmentCommand, UpdateTemplateTrainSectionCommand,
         },
     },
 };
@@ -43,7 +43,7 @@ pub async fn new_template_train_station_id(
     ))
 }
 
-/// テンプレート列車に駅間を追加する。
+/// テンプレート列車の末尾に駅間を追加する。
 #[tauri::command]
 pub async fn add_template_train_segment(
     state: tauri::State<'_, Mutex<AppState>>,
@@ -59,6 +59,21 @@ pub async fn add_template_train_segment(
             segment,
             station,
         )))?;
+    Ok(())
+}
+
+/// テンプレート列車の先頭に駅間を追加する。
+#[tauri::command]
+pub async fn push_front_template_train_segment(
+    state: tauri::State<'_, Mutex<AppState>>,
+    template_train_id: TemplateTrainId,
+    segment: TemplateTrainSegment,
+    station: TemplateTrainStation,
+) -> Result<(), CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state.command_manager.execute(Box::new(
+        PushFrontTemplateTrainSegmentCommand::new(template_train_id, segment, station),
+    ))?;
     Ok(())
 }
 
