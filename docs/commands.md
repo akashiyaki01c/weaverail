@@ -54,10 +54,12 @@
 - **AddTemplateTrain** (テンプレート列車を追加する)
 - **DeleteTemplateTrain** (テンプレート列車を削除する)
 - **RenameTemplateTrain** (テンプレート列車名を変更する)
+- **UpdateTemplateTrainStartStation** (テンプレート列車の開始駅情報を更新する)
 - **PushBackTemplateTrainSegment** (テンプレート列車の末尾に走行区間を追加する)
 - **PushFrontTemplateTrainSegment** (テンプレート列車の先頭に走行区間を追加する)
 - **PopBackTemplateTrainSegment** (テンプレート列車の末尾の走行区間を削除する)
 - **PopFrontTemplateTrainSegment** (テンプレート列車の先頭の走行区間を削除する)
+- **UpdateTemplateTrainSection** (テンプレート列車の指定位置の駅間を更新する)
 - **ReplaceTemplateTrainSegment** (テンプレート列車の走行区間を置換する)
 
 ## 時刻表系
