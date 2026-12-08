@@ -236,6 +236,9 @@ function DiagramViewer({ viewSettings }: ViewerProps) {
         <NativeSelect label="時刻表" data={timetableOptions.length ? timetableOptions : [{ value: "", label: "(なし)" }]} value={timetableId} onChange={(e) => setTimetableId(e.currentTarget.value)} />
         <NativeSelect label="ビュー" data={viewOptions.length ? viewOptions : [{ value: "", label: "(なし)" }]} value={diagramViewSettingsId} onChange={(e) => setDiagramViewSettingsId(e.currentTarget.value)} />
         <Button size="xs" variant="light" onClick={() => { void reloadWarp(); void reloadSvg(); }}>再描画</Button>
+        <Button size="xs" variant="subtle" onClick={() => { setTimeRange([0, 24 * 60 * 60]); }}>終日</Button>
+        <Button size="xs" variant="subtle" onClick={() => { setTimeRange((prev) => [Math.max(0, prev[0] - 3600), Math.min(24*60*60, prev[1] + 3600)]); }}>±1h</Button>
+        <Text size="xs" c="dimmed">表示範囲: {Math.floor(timeRange[0]/3600)}:{String(Math.floor((timeRange[0]%3600)/60)).padStart(2,'0')} - {Math.floor(timeRange[1]/3600)}:{String(Math.floor((timeRange[1]%3600)/60)).padStart(2,'0')}</Text>
         {selectedTrainId && <Text size="xs">選択列車: {trainNameById[selectedTrainId] ?? selectedTrainId}</Text>}
         {error && <Text size="xs" c="red" style={{ whiteSpace: "pre-wrap" }}>{error}</Text>}
       </Group>
@@ -405,19 +408,22 @@ function Editor() {
             borderBottom: "1px solid black",
             display: "flex",
             alignItems: "center",
-            gap: "1em"
+            gap: "1em",
+            padding: "0 8px",
+            flexWrap: "wrap",
           }}
         >
           <div style={{ display: "flex", gap: "0.5em", alignItems: "center" }}>
-            <Button size="compact-sm" onClick={() => setViewSettings(v => ({...v, scale_x: v.scale_x / 1.1}))}>-</Button>
-            <div>scaleX</div>
-            <Button size="compact-sm" onClick={() => setViewSettings(v => ({...v, scale_x: v.scale_x * 1.1}))}>+</Button>
+            <Button size="compact-sm" onClick={() => setViewSettings(v => ({...v, scale_x: Math.max(0.02, v.scale_x / 1.1)}))}>-</Button>
+            <div>scaleX {viewSettings.scale_x.toFixed(3)}</div>
+            <Button size="compact-sm" onClick={() => setViewSettings(v => ({...v, scale_x: Math.min(1, v.scale_x * 1.1)}))}>+</Button>
           </div>
           <div style={{ display: "flex", gap: "0.5em", alignItems: "center" }}>
-            <Button size="compact-sm" onClick={() => setViewSettings(v => ({...v, scale_y: v.scale_y / 1.1}))}>-</Button>
-            <div>scaleY</div>
-            <Button size="compact-sm" onClick={() => setViewSettings(v => ({...v, scale_y: v.scale_y * 1.1}))}>+</Button>
+            <Button size="compact-sm" onClick={() => setViewSettings(v => ({...v, scale_y: Math.max(0.05, v.scale_y / 1.1)}))}>-</Button>
+            <div>scaleY {viewSettings.scale_y.toFixed(3)}</div>
+            <Button size="compact-sm" onClick={() => setViewSettings(v => ({...v, scale_y: Math.min(2, v.scale_y * 1.1)}))}>+</Button>
           </div>
+          <Button size="compact-sm" variant="light" onClick={() => setViewSettings({ scale_x: 0.125, scale_y: 0.25, offset_x: 0, offset_y: 0 })}>リセット</Button>
         </div>
         <div style={{ position: "relative", flex: "1" }}>
           <DiagramViewer viewSettings={viewSettings} />
