@@ -12,6 +12,7 @@ use weaverail_operation::{
         CommandError,
         template_train::{
             AddTemplateTrainCommand, RemoveTemplateTrainCommand, RenameTemplateTrainCommand,
+            UpdateTemplateTrainStartStationCommand,
         },
         template_train_segment::{
             AddTemplateTrainSegmentCommand, PopBackTemplateTrainSegmentCommand,
@@ -104,6 +105,20 @@ pub async fn pop_back_template_train_segment(
         .execute(Box::new(PopBackTemplateTrainSegmentCommand::new(
             template_train_id,
         )))?;
+    Ok(())
+}
+
+/// テンプレート列車の開始駅情報を更新する。
+#[tauri::command]
+pub async fn update_template_train_start_station(
+    state: tauri::State<'_, Mutex<AppState>>,
+    template_train_id: TemplateTrainId,
+    station: TemplateTrainStation,
+) -> Result<(), CommandError> {
+    let mut state = state.lock().map_err(|_| CommandError::MutexLockError)?;
+    state.command_manager.execute(Box::new(
+        UpdateTemplateTrainStartStationCommand::new(template_train_id, station),
+    ))?;
     Ok(())
 }
 

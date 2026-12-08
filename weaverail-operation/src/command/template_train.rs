@@ -139,6 +139,73 @@ impl Command for RenameTemplateTrainCommand {
     }
 }
 
+/// テンプレート列車の開始駅情報を更新する操作。
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct UpdateTemplateTrainStartStationCommand {
+    template_train_id: TemplateTrainId,
+    station: TemplateTrainStation,
+    old_station: Option<TemplateTrainStation>,
+}
+
+impl UpdateTemplateTrainStartStationCommand {
+    pub fn new(template_train_id: TemplateTrainId, station: TemplateTrainStation) -> Self {
+        Self {
+            template_train_id,
+            station,
+            old_station: None,
+        }
+    }
+}
+
+impl Command for UpdateTemplateTrainStartStationCommand {
+    fn redo(
+        &mut self,
+        obj: &mut WeaverailProject,
+        emitter: &dyn EventEmitter,
+    ) -> Result<(), CommandError> {
+        let (start_station_changed, has_segments) = {
+            let train = obj
+                .railway
+                .template_trains
+                .get(&self.template_train_id)
+                .ok_or(CommandError::TargetObjectNotFound)?;
+            (
+                train.start_station.station_id != self.station.station_id,
+                !train.segments.is_empty(),
+            )
+        };
+        if start_station_changed && has_segments {
+            return Err(CommandError::Message(
+                "区間が存在するため開始駅は変更できません".to_string(),
+            ));
+        }
+        let train = obj
+            .railway
+            .template_trains
+            .get_mut(&self.template_train_id)
+            .ok_or(CommandError::TargetObjectNotFound)?;
+        self.old_station = Some(train.start_station.clone());
+        train.start_station = self.station.clone();
+        emitter.emit(EmitEventType::TemplateTrainAdded, "");
+        Ok(())
+    }
+
+    fn undo(
+        &mut self,
+        obj: &mut WeaverailProject,
+        emitter: &dyn EventEmitter,
+    ) -> Result<(), CommandError> {
+        let train = obj
+            .railway
+            .template_trains
+            .get_mut(&self.template_train_id)
+            .ok_or(CommandError::TargetObjectNotFound)?;
+        train.start_station = self.old_station.clone().ok_or(CommandError::Inconsistent)?;
+        emitter.emit(EmitEventType::TemplateTrainAdded, "");
+        Ok(())
+    }
+}
+
 /// テンプレート列車区間の先頭追加操作。
 ///
 /// モデルの接続検証を通した後、先頭へ区間を配置する。

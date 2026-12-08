@@ -288,10 +288,79 @@ export function TemplateTrainSegmentInspector() {
     });
   };
 
+  const updateStartStation = async (station: TemplateTrainStation) => {
+    try {
+      setError(null);
+      await manager.api.ops.templateTrain.updateTemplateTrainStartStation(train.id, station);
+      await reload(train.id);
+    } catch (e) { setError(String(e)); }
+  };
+
+  const startStationTracks = Object.values(tracks).filter((t) => t.station_id === train.start_station.station_id);
+  const startIsPass = typeof train.start_station.stop_time === "string";
+
   return (
     <Stack gap="sm">
       <strong>{trainName ?? "テンプレート列車"}</strong>
       {error && <Text c="red" size="sm" style={{ whiteSpace: "pre-wrap" }}>{error}</Text>}
+
+      <Stack gap={4}>
+        <Text size="sm" fw={600}>開始駅</Text>
+        <Group align="end">
+          <Select
+            label="駅"
+            data={Object.values(stations).map((s) => ({ value: s.id, label: s.name || s.id }))}
+            value={train.start_station.station_id}
+            disabled={train.segments.length > 0}
+            onChange={(value) => {
+              if (!value) return;
+              const nextTracks = Object.values(tracks).filter((tr) => tr.station_id === value);
+              void updateStartStation({
+                ...train.start_station,
+                station_id: value,
+                track_id: nextTracks.some((tr) => tr.id === train.start_station.track_id)
+                  ? train.start_station.track_id
+                  : (nextTracks[0]?.id ?? train.start_station.track_id),
+              });
+            }}
+          />
+          <Select
+            label="番線"
+            data={startStationTracks.map((tr) => ({ value: tr.id, label: tr.name || tr.id }))}
+            value={train.start_station.track_id}
+            onChange={(value) => {
+              if (!value) return;
+              void updateStartStation({ ...train.start_station, track_id: value });
+            }}
+          />
+          <Select
+            label="停車"
+            data={[{ value: "pass", label: "通過" }, { value: "stop", label: "停車" }]}
+            value={startIsPass ? "pass" : "stop"}
+            onChange={(value) => {
+              const current = typeof train.start_station.stop_time === "string" ? 30 : train.start_station.stop_time.Stop;
+              void updateStartStation({
+                ...train.start_station,
+                stop_time: value === "stop" ? { Stop: current || 30 } : "Pass",
+              });
+            }}
+          />
+          {!startIsPass && (
+            <NumberInput
+              label="停車秒"
+              min={0}
+              value={(train.start_station.stop_time as { Stop: number }).Stop}
+              onChange={(value) => void updateStartStation({
+                ...train.start_station,
+                stop_time: { Stop: Number(value) || 0 },
+              })}
+            />
+          )}
+        </Group>
+        {train.segments.length > 0 && (
+          <Text size="xs" c="dimmed">区間があるため開始駅の変更はできません（番線・停車は変更できます）。</Text>
+        )}
+      </Stack>
       <Group grow>
         <Select
           label="追加/置換に使う駅間"

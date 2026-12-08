@@ -49,6 +49,12 @@ export class TemplateTrainApi {
   public async popBackTemplateTrainSegment(templateTrainId: TemplateTrainId): Promise<void> {
     return await invoke("pop_back_template_train_segment", { templateTrainId });
   }
+  public async updateTemplateTrainStartStation(
+    templateTrainId: TemplateTrainId,
+    station: TemplateTrainStation,
+  ): Promise<void> {
+    return await invoke("update_template_train_start_station", { templateTrainId, station });
+  }
   public async updateTemplateTrainSection(
     templateTrainId: TemplateTrainId,
     index: number,
