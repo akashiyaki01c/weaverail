@@ -5,7 +5,7 @@ import { WeaverailApi } from "@weaverail/api";
 import { useExtensionManager } from "../app/src/ExtensionContext";
 import { useSelection } from "../app/src/SelectionContext";
 import { useProjectEvents } from "../app/src/useProjectEvents";
-import type { TemplateTrain, TrainType } from "@weaverail/types";
+import type { Station, TemplateTrain, Track, TrainType } from "@weaverail/types";
 import { EmptyMessage } from "./EmptyMessage";
 
 export function TemplateTrainViewer() {
@@ -13,37 +13,64 @@ export function TemplateTrainViewer() {
   const { selection, selectTemplateTrain, clearSelection } = useSelection();
   const [templateTrains, setTemplateTrains] = useState<Record<string, TemplateTrain>>({});
   const [trainTypes, setTrainTypes] = useState<Record<string, TrainType>>({});
+  const [stations, setStations] = useState<Record<string, Station>>({});
+  const [tracks, setTracks] = useState<Record<string, Track>>({});
   const [newName, setNewName] = useState("");
   const [newTypeId, setNewTypeId] = useState("");
+  const [startStationId, setStartStationId] = useState("");
+  const [startTrackId, setStartTrackId] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
-    const [templates, types] = await Promise.all([
+    const [templates, types, nextStations, nextTracks] = await Promise.all([
       manager.api.data.getTemplateTrains(),
       manager.api.data.getTrainTypes(),
+      manager.api.data.getStations(),
+      manager.api.data.getTracks(),
     ]);
     setTemplateTrains(templates);
     setTrainTypes(types);
+    setStations(nextStations);
+    setTracks(nextTracks);
     const typeIds = Object.keys(types);
     if (!newTypeId && typeIds.length > 0) setNewTypeId(typeIds[0]);
+    const stationIds = Object.keys(nextStations);
+    setStartStationId((cur) => (cur && stationIds.includes(cur)) ? cur : (stationIds[0] ?? ""));
   }, [manager, newTypeId]);
 
   useEffect(() => { void reload(); }, [reload]);
   useProjectEvents(() => { void reload(); });
 
+  useEffect(() => {
+    const stationTracks = Object.values(tracks).filter((tr) => tr.station_id === startStationId);
+    setStartTrackId((cur) => (cur && stationTracks.some((tr) => tr.id === cur)) ? cur : (stationTracks[0]?.id ?? ""));
+  }, [tracks, startStationId]);
+
   const add = async () => {
     const name = newName.trim();
-    if (!name || !newTypeId) return;
+    if (!name || !newTypeId || !startStationId || !startTrackId) {
+      setError("名称・列車種別・開始駅・開始番線を選択してください。");
+      return;
+    }
     try {
       setError(null);
-      const id = await manager.api.ops.templateTrain.newTemplateTrainId();
+      const [id, stationId] = await Promise.all([
+        manager.api.ops.templateTrain.newTemplateTrainId(),
+        manager.api.ops.templateTrain.newTemplateTrainStationId(),
+      ]);
       await manager.api.ops.templateTrain.addTemplateTrain({
         id,
         name,
         train_type_id: newTypeId,
-        start_station: null,
+        start_station: {
+          id: stationId,
+          station_id: startStationId,
+          track_id: startTrackId,
+          stop_time: "Pass",
+          properties: {},
+        },
         segments: [],
         properties: {},
       } as unknown as TemplateTrain);
@@ -78,14 +105,20 @@ export function TemplateTrainViewer() {
   };
 
   const values = Object.values(templateTrains);
-  const typeOptions = Object.values(trainTypes).map((t) => ({ value: t.id, label: t.name }));
+  const typeOptions = Object.values(trainTypes).map((t) => ({ value: t.id, label: t.name || t.id }));
+  const stationOptions = Object.values(stations).map((s) => ({ value: s.id, label: s.name || s.id }));
+  const startTrackOptions = Object.values(tracks)
+    .filter((tr) => tr.station_id === startStationId)
+    .map((tr) => ({ value: tr.id, label: tr.name || tr.id }));
 
   return (
     <Stack>
       <Group align="end">
         <TextInput label="テンプレート列車名" placeholder="名称" value={newName} onChange={(e) => setNewName(e.currentTarget.value)} onKeyDown={(e)=>{if(e.key==='Enter') void add();}} />
-        <NativeSelect label="列車種別" data={typeOptions} value={newTypeId} onChange={(e) => setNewTypeId(e.currentTarget.value)} />
-        <Button onClick={() => void add()} disabled={!newTypeId}>追加</Button>
+        <NativeSelect label="列車種別" data={typeOptions.length ? typeOptions : [{ value: "", label: "(列車種別なし)" }]} value={newTypeId} onChange={(e) => setNewTypeId(e.currentTarget.value)} />
+        <NativeSelect label="開始駅" data={stationOptions.length ? stationOptions : [{ value: "", label: "(駅なし)" }]} value={startStationId} onChange={(e) => setStartStationId(e.currentTarget.value)} />
+        <NativeSelect label="開始番線" data={startTrackOptions.length ? startTrackOptions : [{ value: "", label: "(番線なし)" }]} value={startTrackId} onChange={(e) => setStartTrackId(e.currentTarget.value)} />
+        <Button onClick={() => void add()} disabled={!newTypeId || !startStationId || !startTrackId}>追加</Button>
       </Group>
       {error && <div style={{ color: "crimson" }}>{error}</div>}
       <Table>
