@@ -74,6 +74,6 @@
 - **DeleteTrain** (列車を削除する)
 - **RenameTrain** (列車名を変更する)
 - **ChangeDepartureTime** (始発時刻を変更する)
+- **ReplaceTrainOperation** (列車のテンプレート区間参照を置換する)
 - (列車の運行区間を短縮する)
 - (列車の運行区間を延長する)
-- (テンプレート列車を置換する)
