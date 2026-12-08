@@ -79,7 +79,7 @@ export function LineViewer() {
     try {
       setError(null);
       await manager.api.ops.line.removeLine(lineId);
-      clearSelection();
+      if (selection?.kind === "line" && selection.id === lineId) clearSelection();
       await reload();
     } catch (e) { setError(String(e)); }
   };
@@ -296,7 +296,7 @@ export function LineViewer() {
         </Table.Thead>
         <Table.Tbody>
           {values.map((line) => (
-            <Table.Tr key={line.id} bg={selectedLineId === line.id ? "var(--mantine-color-blue-light)" : undefined}>
+            <Table.Tr key={line.id} bg={selection?.kind === "line" && selection.id === line.id ? "var(--mantine-color-blue-light)" : undefined}>
               <Table.Td>
                 {editingLineId === line.id ? (
                   <Group gap="xs">

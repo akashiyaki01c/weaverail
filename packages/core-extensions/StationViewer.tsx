@@ -9,7 +9,7 @@ import { Button, Group, Stack, Table, TextInput } from "@mantine/core";
 
 function StationViewer() {
   const { manager } = useExtensionManager();
-  const { selectStation, clearSelection } = useSelection();
+  const { selection, selectStation, clearSelection } = useSelection();
   const [stations, setStations] = useState<{ [x: string]: Station }>();
   const [newStationName, setNewStationName] = useState("");
   const [editingStationId, setEditingStationId] = useState<string | null>(null);
@@ -48,7 +48,7 @@ function StationViewer() {
 
   const removeStation = async (stationId: string) => {
     await manager.api.ops.station.remove_station(stationId);
-    clearSelection();
+    if (selection?.kind === "station" && selection.id === stationId) clearSelection();
     await reload();
   };
 
@@ -59,7 +59,7 @@ function StationViewer() {
     const element = stations[key];
 
     components.push(
-      <Table.Tr key={element.id}>
+      <Table.Tr key={element.id} bg={selection?.kind === "station" && selection.id === element.id ? "var(--mantine-color-blue-light)" : undefined}>
         <Table.Td>
           {editingStationId === element.id ? (
             <Group gap="xs">
