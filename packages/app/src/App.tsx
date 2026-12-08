@@ -23,6 +23,8 @@ import {
 } from "@weaverail/core-extensions";
 import { useExtensionManager } from "./ExtensionContext";
 import { DiagramViewerExtension } from "@weaverail/core-extensions/DiagramViewer";
+import { ask } from '@tauri-apps/plugin-dialog';
+
 
 const FlexLayout = Layout as any;
 
@@ -37,7 +39,9 @@ function App() {
         try {
           const info = await manager.api.ops.getProjectFileInfo();
           if (!info.dirty) return;
-          const ok = window.confirm("未保存の変更があります。保存せずに閉じますか？");
+          console.log(info)
+          
+          const ok = await ask("未保存の変更があります。保存せずに閉じますか？");
           if (!ok) event.preventDefault();
         } catch {
           // If state cannot be checked, do not block closing.

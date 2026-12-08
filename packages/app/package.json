@@ -13,6 +13,7 @@
     "@mantine/core": "catalog:",
     "@mantine/hooks": "catalog:",
     "@tauri-apps/api": "catalog:",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "catalog:",
     "@weaverail/api": "workspace:*",
     "@weaverail/core-extensions": "workspace:*",
