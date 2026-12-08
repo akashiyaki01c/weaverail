@@ -20,13 +20,14 @@ interface ViewerProps {
 
 function DiagramViewer({ viewSettings }: ViewerProps) {
   const { manager } = useExtensionManager();
-  const { selection } = useSelection();
+  const { selection, selectTrain } = useSelection();
   const outerRef = useRef<HTMLDivElement>(undefined);
   const svgRef = useRef<SVGElement>(undefined);
   const [timetableId, setTimetableId] = useState("");
   const [diagramViewSettingsId, setDiagramViewSettingsId] = useState("");
   const [timetableOptions, setTimetableOptions] = useState<{value:string;label:string}[]>([]);
   const [viewOptions, setViewOptions] = useState<{value:string;label:string}[]>([]);
+  const [trainNameById, setTrainNameById] = useState<Record<string, string>>({});
   const [svg, setSvg] = useState<ResultSvg>();
   const [error, setError] = useState<string | null>(null);
   const [warp, setWarp] = useState<{
@@ -65,6 +66,7 @@ function DiagramViewer({ viewSettings }: ViewerProps) {
     const project = await manager.api.data.getProject();
     const timetables = Object.values(project.railway.timetables).map((t) => ({ value: t.id, label: t.name || t.id }));
     const views = Object.values(project.views.diagram_views).map((v) => ({ value: v.id, label: v.id }));
+    setTrainNameById(Object.fromEntries(Object.values(project.railway.trains).map((tr) => [tr.id, tr.name || tr.id])));
     setTimetableOptions(timetables);
     setViewOptions(views);
     setTimetableId((current) => {
@@ -123,6 +125,9 @@ function DiagramViewer({ viewSettings }: ViewerProps) {
   useEffect(() => {
     if (selection?.kind === "timetable") {
       setTimetableId(selection.id);
+    }
+    if (selection?.kind === "train") {
+      setSelectedTrainId(selection.id);
     }
   }, [selection]);
 
@@ -231,6 +236,7 @@ function DiagramViewer({ viewSettings }: ViewerProps) {
         <NativeSelect label="時刻表" data={timetableOptions.length ? timetableOptions : [{ value: "", label: "(なし)" }]} value={timetableId} onChange={(e) => setTimetableId(e.currentTarget.value)} />
         <NativeSelect label="ビュー" data={viewOptions.length ? viewOptions : [{ value: "", label: "(なし)" }]} value={diagramViewSettingsId} onChange={(e) => setDiagramViewSettingsId(e.currentTarget.value)} />
         <Button size="xs" variant="light" onClick={() => { void reloadWarp(); void reloadSvg(); }}>再描画</Button>
+        {selectedTrainId && <Text size="xs">選択列車: {trainNameById[selectedTrainId] ?? selectedTrainId}</Text>}
         {error && <Text size="xs" c="red" style={{ whiteSpace: "pre-wrap" }}>{error}</Text>}
       </Group>
       <div
@@ -340,13 +346,15 @@ function DiagramViewer({ viewSettings }: ViewerProps) {
                 {svg?.trains.map((t) => (
                   <>
                     <path
-                      stroke="black"
+                      stroke={selectedTrainId === t.train_id ? "#d9480f" : "black"}
                       strokeWidth={selectedTrainId === t.train_id ? 4 : 2}
                       fill="none"
                       key={`${t.train_id}/}`}
                       d={t.path_string}
+                      style={{ cursor: "pointer" }}
                       onClick={() => {
                         setSelectedTrainId(t.train_id);
+                        selectTrain(t.train_id, trainNameById[t.train_id] ?? t.train_id);
                       }}
                     ></path>
                   </>
