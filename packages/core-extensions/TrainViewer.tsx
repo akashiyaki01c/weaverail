@@ -130,7 +130,18 @@ export function TrainViewer() {
   };
 
   const updateDraft = (index: number, patch: Partial<{ template_train_id: string; start_station_id: string; end_station_id: string }>) => {
-    setSegmentDrafts((prev) => prev.map((row, i) => i === index ? { ...row, ...patch } : row));
+    setSegmentDrafts((prev) => prev.map((row, i) => {
+      if (i !== index) return row;
+      const next = { ...row, ...patch };
+      if (patch.template_train_id && patch.template_train_id !== row.template_train_id) {
+        const opts = stationOptionsForTemplate(patch.template_train_id).map((o) => o.value);
+        if (next.start_station_id && !opts.includes(next.start_station_id)) next.start_station_id = "";
+        if (next.end_station_id && !opts.includes(next.end_station_id)) next.end_station_id = "";
+        if (!next.start_station_id && opts[0]) next.start_station_id = opts[0];
+        if (!next.end_station_id && opts.length > 0) next.end_station_id = opts[opts.length - 1];
+      }
+      return next;
+    }));
   };
 
   const addDraftRow = () => {
@@ -169,6 +180,14 @@ export function TrainViewer() {
   const templateTrainOptions = Object.values(templateTrains).map((t) => ({ value: t.id, label: t.name || t.id }));
   const stationOptions = Object.values(stations).map((s) => ({ value: s.id, label: s.name || s.id }));
   const stationName = (id: string) => stations[id]?.name ?? id;
+  const stationOptionsForTemplate = (templateTrainId: string) => {
+    const tt = templateTrains[templateTrainId];
+    if (!tt) return stationOptions;
+    const ids = [tt.start_station?.station_id, ...tt.segments.map((s) => s.station.station_id)].filter((v): v is string => !!v);
+    const uniq = Array.from(new Set(ids));
+    const opts = uniq.map((id) => ({ value: id, label: stationName(id) }));
+    return opts.length > 0 ? opts : stationOptions;
+  };
 
   return (
     <Stack>
@@ -249,14 +268,17 @@ export function TrainViewer() {
       {editingSegmentsId && trains[editingSegmentsId] && (
         <Stack gap="xs" mt="md">
           <div style={{ fontWeight: 600 }}>運行区間（テンプレート参照）: {trains[editingSegmentsId].name || trains[editingSegmentsId].id}</div>
-          {segmentDrafts.map((draft, index) => (
+          {segmentDrafts.map((draft, index) => {
+            const rowStationOptions = stationOptionsForTemplate(draft.template_train_id);
+            return (
             <Group key={index} align="end">
               <NativeSelect label={index === 0 ? "テンプレート列車" : undefined} data={templateTrainOptions.length ? [{ value: "", label: "(選択)" }, ...templateTrainOptions] : [{ value: "", label: "(テンプレート列車なし)" }]} value={draft.template_train_id} onChange={(e) => updateDraft(index, { template_train_id: e.currentTarget.value })} />
-              <NativeSelect label={index === 0 ? "開始駅" : undefined} data={stationOptions.length ? [{ value: "", label: "(選択)" }, ...stationOptions] : [{ value: "", label: "(駅なし)" }]} value={draft.start_station_id} onChange={(e) => updateDraft(index, { start_station_id: e.currentTarget.value })} />
-              <NativeSelect label={index === 0 ? "終了駅" : undefined} data={stationOptions.length ? [{ value: "", label: "(選択)" }, ...stationOptions] : [{ value: "", label: "(駅なし)" }]} value={draft.end_station_id} onChange={(e) => updateDraft(index, { end_station_id: e.currentTarget.value })} />
+              <NativeSelect label={index === 0 ? "開始駅" : undefined} data={rowStationOptions.length ? [{ value: "", label: "(選択)" }, ...rowStationOptions] : [{ value: "", label: "(駅なし)" }]} value={draft.start_station_id} onChange={(e) => updateDraft(index, { start_station_id: e.currentTarget.value })} />
+              <NativeSelect label={index === 0 ? "終了駅" : undefined} data={rowStationOptions.length ? [{ value: "", label: "(選択)" }, ...rowStationOptions] : [{ value: "", label: "(駅なし)" }]} value={draft.end_station_id} onChange={(e) => updateDraft(index, { end_station_id: e.currentTarget.value })} />
               <Button size="xs" color="red" variant="subtle" onClick={() => removeDraftRow(index)}>削除</Button>
             </Group>
-          ))}
+            );
+          })}
           <Group>
             <Button size="xs" variant="light" onClick={addDraftRow} disabled={templateTrainOptions.length === 0}>区間を追加</Button>
             <Button size="xs" onClick={() => void saveSegments(trains[editingSegmentsId])}>保存</Button>
